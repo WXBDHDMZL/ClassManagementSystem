@@ -1,0 +1,43 @@
+name: class_management_system
+description: "班级管理系统：面向班主任的记录、考勤与统计工具。"
+publish_to: 'none'
+
+version: 5.3.9+203
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  path_provider: ^2.1.3
+  excel:
+    # 上游 excel 4.0.6 把 archive 钉在 ^3.6.1、xml 钉在 <7；
+    # 这里用内置的最小补丁副本解锁 archive 4 / xml 7，见 third_party/excel/PATCHES.md。
+    path: third_party/excel
+  archive: ^4.7.1
+  xml: ^7.1.0
+  file_picker: 13.4.1
+  provider: ^6.1.2
+  crypto: ^3.0.8
+  fl_chart: ^1.3.2
+  window_manager: ^0.7.1
+  tray_manager: ^0.9.1
+  screen_retriever: ^0.4.1
+  ffi: ^2.1.0
+  win32: 6.4.0
+  cryptography: ^2.9.0
+  material_ui: ^1.11.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - LICENSE.txt
+    - assets/icons/tray.ico
+    - assets/icons/ball.png
