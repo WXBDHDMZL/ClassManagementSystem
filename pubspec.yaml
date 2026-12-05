@@ -18,7 +18,8 @@ dependencies:
     # 这里用内置的最小补丁副本解锁 archive 4 / xml 7，见 third_party/excel/PATCHES.md。
     path: third_party/excel
   archive: ^4.7.1
-  xml: ^7.1.0
+  # 7.2.0 改了 XmlName 构造签名，third_party/excel 需同步适配后再升。
+  xml: 7.1.0
   file_picker: 13.4.1
   provider: ^6.1.2
   crypto: ^3.0.8
