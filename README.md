@@ -5,7 +5,7 @@
 **V5.3.9** · Windows 10/11 · AGPL-3.0-only
 
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?logo=windows)](https://github.com/WXBDHDMZL/ClassManagementSystem/releases)
-[![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter)](https://flutter.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.50.1-02569B?logo=flutter)](https://flutter.dev)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE.txt)
 [![Release](https://img.shields.io/github/v/release/WXBDHDMZL/ClassManagementSystem?display_name=tag)](https://github.com/WXBDHDMZL/ClassManagementSystem/releases)
 
@@ -20,6 +20,8 @@
 班级管理系统是一款为班主任日常工作设计的 Windows 桌面应用。它把学生表现记录、班级统计、历史查询和数据导出放在一个轻量的本地应用中：点选学生即可记录表扬或批评，按时间段归档，随时回看与统计；所有班级数据默认保存在本机，不依赖账号、云服务或网络。
 
 项目使用 Flutter 与 Material 3 构建，面向 Windows 10/11，采用本地加密存储、原子写入与自动备份，适合在教室电脑、办公室电脑或随身笔记本上使用。
+
+本仓库只保留源码、构建脚本与公开说明；内部审计、交接与治理文档不随公开仓库发布。历史更新说明只随 GitHub Release 提供。
 
 ## 界面预览
 
@@ -49,7 +51,7 @@
 - **可统计**：按周、月或自选区间查看概览、排行、趋势与学生明细，并导出 Excel 报表。
 - **可控**：管理密码、操作身份、自动备份、加密存储与恢复出厂共同保护数据。
 - **桌面友好**：支持系统托盘、窗口关闭策略与置顶悬浮球，适合常驻教室电脑。
-- **大屏自适应**：姓名卡片字号恒定为卡片短边的 40%，窗口越大字越大（1080×680 到 4K 全屏比例一致），右栏宽度同步加宽。
+- **大屏自适应**：姓名卡片字号随卡片可用空间缩放；超长姓名最小 10px 并省略，悬停显示全名。1080×680 到 4K 全屏比例一致，右栏宽度同步加宽。
 
 ## 功能
 
@@ -60,7 +62,7 @@
 - 新增、修改或删除成功后可在提示中撤销最近一次变更，减少误操作。
 - 主页支持按姓名实时搜索，学生较多时也能快速定位。
 - 名单支持从 Excel、CSV、文本或 Word 导入，也可以直接粘贴姓名。
-- 历史记录支持多日期查询、跨日期补齐与按学生筛选。
+- 历史记录支持多日期查询、跨日期补齐；追加记录时可按学生选择。
 
 ### 统计与导出
 
@@ -93,7 +95,7 @@
 3. 运行安装程序并按提示完成安装。
 4. 首次启动为空名单，请在「设置 → 记录与名单 → 名单与原因库」中添加学生，或导入名单。
 
-系统要求：Windows 10/11 x64。安装包已包含运行所需组件；如系统缺少 Visual C++ 运行库，安装程序会提示。
+系统要求：Windows 10/11 x64。安装包已包含运行所需组件，通常无需单独安装 Visual C++ 运行库；若系统策略阻止运行库安装，安装程序会中止并保留错误信息。
 
 V5.x 只支持 V4.14.1 写出的 LRX3 数据。V4.13 及更早版本不能直接升级到 V5；请继续使用 4.x，或在 4.x 中导出数据后重建。V5 会明确拒绝旧格式，不会把它当作损坏文件清空。
 

@@ -37,6 +37,7 @@ GATE_SCRIPTS = [
     ("ui_copy", [TOOLS / "ui_copy_check.py"]),
     ("check_version", [TOOLS / "check_version.py"]),
     ("stamp_version", [TOOLS / "stamp_version.py", "--check"]),
+    ("docs_consistency", [TOOLS / "docs_consistency.py"]),
 ]
 
 
