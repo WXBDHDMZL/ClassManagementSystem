@@ -414,10 +414,11 @@ def decode_reg_output(raw: bytes, encoding: str | None = None) -> str:
     A1-INS-D-02：reg.exe 按控制台代码页输出（中文系统通常是 GBK/OEM），
     原来固定 UTF-8 会把“张三”这类路径解成乱码，再写回 Run 时损坏自启值。
     """
-    candidates = [encoding] if encoding else ["utf-8"]
+    # 先 UTF-8（现代控制台），再 GBK（中文 Windows 常见），最后 OEM；
+    # 某些 CI 的 OEM 是 cp437，会把 GBK 字节“成功”解成乱码，故 GBK 必须在 OEM 前。
+    candidates = [encoding] if encoding else ["utf-8", "gbk"]
     if os.name == "nt":
         candidates.append("oem")
-    candidates.append("gbk")
     seen: set[str] = set()
     for candidate in candidates:
         if not candidate or candidate in seen:
