@@ -120,20 +120,20 @@ void main() {
       storageRoot = createStorageTestRoot('cms_kr01_save_fail');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (call) async => call.method == 'getApplicationDocumentsDirectory'
-            ? storageRoot.parent.path
-            : null,
-      );
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => call.method == 'getApplicationDocumentsDirectory'
+                ? storageRoot.parent.path
+                : null,
+          );
     });
 
     tearDown(() async {
       StorageService.debugForceSaveFailure = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        null,
-      );
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            null,
+          );
       await deleteStorageTestRoot(storageRoot);
     });
 
@@ -252,5 +252,4 @@ void main() {
       await tester.pump();
     });
   });
-
 }
