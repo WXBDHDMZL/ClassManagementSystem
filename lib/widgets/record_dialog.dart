@@ -14,13 +14,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/app_data_provider.dart';
 import '../constants/attendance_feature.dart';
 import '../constants/time_periods.dart';
 import '../constants/app_theme.dart';
 import '../models/student_record.dart';
 import './identity_picker_dialog.dart';
-import './record_list.dart';
+import './app_notification.dart';
 import '../utils/app_clock.dart';
 
 /// 打开批量追加对话框（历史记录页与主界面“批量”入口共用）：
@@ -148,12 +149,13 @@ class _RecordDialogState extends State<RecordDialog> {
     } else {
       // 默认类型必须收敛到"启用的记录类型"：设置里停用批评后，
       // 出厂默认（批评）会让界面只剩未选中的"表扬"，却仍按批评提交。
-      _operationType =
-          _enabledOperationType(widget.initialOperationType ?? _defaultOperationType());
-      if (Provider.of<AppDataProvider>(context, listen: false)
-          .appData
-          .settings
-          .autoSelectPeriod) {
+      _operationType = _enabledOperationType(
+        widget.initialOperationType ?? _defaultOperationType(),
+      );
+      if (Provider.of<AppDataProvider>(
+        context,
+        listen: false,
+      ).appData.settings.autoSelectPeriod) {
         _selectedPeriod = _getCurrentPeriod();
       }
     }
@@ -168,8 +170,10 @@ class _RecordDialogState extends State<RecordDialog> {
 
   /// 记录对话框的默认操作类型：可固定表扬/批评，或跟随上次使用。
   String _defaultOperationType() {
-    final settings =
-        Provider.of<AppDataProvider>(context, listen: false).appData.settings;
+    final settings = Provider.of<AppDataProvider>(
+      context,
+      listen: false,
+    ).appData.settings;
     switch (settings.recordDefaultType) {
       case 1:
         return '批评';
@@ -183,8 +187,10 @@ class _RecordDialogState extends State<RecordDialog> {
   /// 把期望的操作类型收敛到"设置里启用的记录类型"：
   /// 停用的类型不能作为默认值（两者至少启用一个，故一定有可用类型）。
   String _enabledOperationType(String preferred) {
-    final settings =
-        Provider.of<AppDataProvider>(context, listen: false).appData.settings;
+    final settings = Provider.of<AppDataProvider>(
+      context,
+      listen: false,
+    ).appData.settings;
     if (preferred == '表扬' && !settings.praiseEnabled) return '批评';
     if (preferred == '批评' && !settings.criticismEnabled) return '表扬';
     return preferred;
@@ -340,16 +346,17 @@ class _RecordDialogState extends State<RecordDialog> {
           );
           return;
         }
-        if (!await _ensurePersisted(provider)) return;
-        if (!mounted) return;
         // 审计 K-R-02：时段被保留属于「部分生效」，不能只说一句"已修改记录"。
         final notice = provider.lastRecordMutationNotice;
-        showUndoTopSnackBar(
-          context,
-          notice == null ? '已修改记录' : '已修改记录（$notice）',
-          onUndo: provider.undoLastRecordChange,
-        );
+        final noticeController = AppNotificationScope.maybeOf(context);
+        // 先关窗：界面立即回收，不把整库写盘的等待时间暴露给用户。
+        // 成功/失败提示仍要等真实落盘（审计 K-R-01），见 _closeAndPersist。
         Navigator.pop(context);
+        await _closeAndPersist(
+          provider,
+          notice == null ? '已修改记录' : '已修改记录（$notice）',
+          noticeController: noticeController,
+        );
         return;
       }
 
@@ -380,16 +387,13 @@ class _RecordDialogState extends State<RecordDialog> {
           );
           return;
         }
-        if (!await _ensurePersisted(provider)) return;
-        if (!mounted) return;
-        showUndoTopSnackBar(
-          context,
-          isAppend
-              ? '已为 $added 名学生追加记录'
-              : '已为 $added 名学生添加记录',
-          onUndo: provider.undoLastRecordChange,
-        );
+        final noticeController = AppNotificationScope.maybeOf(context);
         Navigator.pop(context);
+        await _closeAndPersist(
+          provider,
+          isAppend ? '已为 $added 名学生追加记录' : '已为 $added 名学生添加记录',
+          noticeController: noticeController,
+        );
         return;
       }
 
@@ -413,17 +417,15 @@ class _RecordDialogState extends State<RecordDialog> {
         );
         return;
       }
-      if (!await _ensurePersisted(provider)) return;
-      if (!mounted) return;
-
-      showUndoTopSnackBar(
-        context,
+      final noticeController = AppNotificationScope.maybeOf(context);
+      Navigator.pop(context);
+      await _closeAndPersist(
+        provider,
         isAppend
             ? '已追加：$student · $_operationType'
             : '已记录：$student · $_operationType',
-        onUndo: provider.undoLastRecordChange,
+        noticeController: noticeController,
       );
-      Navigator.pop(context);
     } on Object catch (error) {
       _submitted = false;
       if (mounted) {
@@ -432,24 +434,53 @@ class _RecordDialogState extends State<RecordDialog> {
     }
   }
 
+  /// 关窗之后再等待真实落盘，并按结果给出提示。
+  ///
+  /// 审计 K-R-01 的核心不变：**成功提示必须等真实落盘完成**，不能先把
+  /// 「已记录」弹给用户、数据却停在内存里。变化只在"弹窗何时消失"：
+  /// 以前先 `await` 整库写盘再 `pop`，大库上点「确认」后弹窗会僵住 1 秒以上；
+  /// 现在先关窗再落盘，失败时由顶层通知如实报错并回滚内存。
+  Future<void> _closeAndPersist(
+    AppDataProvider provider,
+    String message, {
+    required AppNoticeController? noticeController,
+  }) async {
+    final saved = await _persistAfterClose(provider);
+    if (!saved) {
+      noticeController?.show(
+        '记录未能写入磁盘，请检查磁盘空间或目录权限后重试',
+        kind: AppNoticeKind.error,
+        duration: const Duration(milliseconds: 2500),
+      );
+      return;
+    }
+    if (noticeController != null) {
+      showUndoTopSnackBarWith(
+        noticeController,
+        message,
+        onUndo: provider.undoLastRecordChange,
+      );
+    }
+  }
+
   /// 审计 K-R-01：成功提示必须等**真实落盘**完成。
   ///
   /// 存储尚未初始化（纯内存装配的界面测试）时无法判定落盘结果，按原路径放行；
-  /// 初始化后 `saveNow()` 返回 false 就保留弹窗、如实报错，让用户重试，
-  /// 而不是先弹「已记录」再让数据停在内存里。
-  Future<bool> _ensurePersisted(AppDataProvider provider) async {
+  /// 初始化后 `saveNow()` 返回 false 就把内存回滚到磁盘状态并返回 false，
+  /// 由调用方如实报错，而不是让数据停在内存里。
+  Future<bool> _persistAfterClose(AppDataProvider provider) async {
     if (!provider.storageInitialized) return true;
-    if (await provider.saveNow()) return true;
-    // 落盘失败时把内存回滚到磁盘状态：否则弹窗保留期间用户再点一次确认，
-    // 同一批数据会在内存里出现两份，后续一旦保存成功就变成重复记录。
-    await provider.undoLastRecordChange();
-    _submitted = false;
-    if (mounted) {
-      showTopSnackBar(
-        context,
-        '记录未能写入磁盘，请检查磁盘空间或目录权限后重试',
-        isError: true,
-      );
+    try {
+      if (await provider.saveNow()) return true;
+    } on Object {
+      // 写盘异常按失败处理，下面统一回滚。
+    }
+    // 落盘失败时把内存回滚到磁盘状态：否则界面上会留下一条"看起来存在、
+    // 重启就消失"的记录，用户可能据此重复录入。
+    try {
+      await provider.undoLastRecordChange();
+    } on Object {
+      // 回滚失败只能记录在错误日志里；不掩盖"本次没有写成功"这一事实。
     }
     return false;
   }
@@ -602,9 +633,8 @@ class _RecordDialogState extends State<RecordDialog> {
                             ? '收起'
                             : '展开全部（${_currentReasons.length}）',
                       ),
-                      onPressed: () => setState(
-                        () => _showAllReasons = !_showAllReasons,
-                      ),
+                      onPressed: () =>
+                          setState(() => _showAllReasons = !_showAllReasons),
                     ),
                 ],
               ),
@@ -746,8 +776,10 @@ class _RecordDialogState extends State<RecordDialog> {
 
   /// 当前选中的类型是否已在设置里停用（编辑历史记录时可能出现）。
   bool get _operationTypeDisabled {
-    final settings =
-        Provider.of<AppDataProvider>(context, listen: false).appData.settings;
+    final settings = Provider.of<AppDataProvider>(
+      context,
+      listen: false,
+    ).appData.settings;
     return (_operationType == '表扬' && !settings.praiseEnabled) ||
         (_operationType == '批评' && !settings.criticismEnabled);
   }
@@ -812,4 +844,3 @@ class _RecordDialogState extends State<RecordDialog> {
     );
   }
 }
-

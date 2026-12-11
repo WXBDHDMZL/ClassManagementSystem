@@ -58,9 +58,14 @@ mixin _ExportBackupDomain on _ProviderBase {
     // 批次结束才入队；此时 await 旧链尾会"假成功"。返回 false 让调用方
     // 明确知道当前不能保证已落盘（现有调用点都不在批次内，属防御）。
     if (_suspendSaveDepth > 0) return false;
-    // 审计 A-18a：阻断态下 _save() 不会入队（返回 false），此前这里仍然
-    // `await _pendingSave` 后返回 true，等于把"没写"报成"写成功"。
-    if (!_save()) return false;
+    // 性能（记录弹窗延迟）：变更方法本身已经调用过 `_save()` 时，写盘任务
+    // 仍在队列里，这里只等待它即可。否则同一次记录会连续写两遍整库
+    // （JSON 编码 + 加密 + 原子写），大库上直接表现为点「确认」后弹窗迟迟
+    // 不消失。仅当没有在途/排队任务时才补一次 `_save()`，保证 restore 等
+    // "只改内存、不经过 _save()"的路径仍然会真实落盘。
+    if (_completedSaveSerial >= _enqueuedSaveSerial) {
+      if (!_save()) return false;
+    }
     await _pendingSave;
     return !_lastSaveFailed;
   }
@@ -178,8 +183,7 @@ mixin _ExportBackupDomain on _ProviderBase {
   /// 存有其它软件 `*.enc` 的目录。此前只要目录不在数据目录范围内，就按
   /// “`.enc` 即备份”删除，会顺手删掉与本草稿无关的文件。删除是**不可恢复**
   /// 操作，因此只认本程序自己写的名字，宁可有插件式手工备份漏删。
-  static String get _ourBackupPrefix =>
-      '${AppDataProvider.backupFilePrefix}_';
+  static String get _ourBackupPrefix => '${AppDataProvider.backupFilePrefix}_';
 
   /// 是否本程序生成的备份文件（`班级管理系统_备份_<时间戳或自定义>.enc`）。
   static bool _isOurBackupName(String name) =>
@@ -268,7 +272,11 @@ mixin _ExportBackupDomain on _ProviderBase {
           await entity.delete();
           removed = true;
         } on Object catch (e) {
-          appendErrorLog('app_data_provider', '删除本地备份失败 $e', StackTrace.current);
+          appendErrorLog(
+            'app_data_provider',
+            '删除本地备份失败 $e',
+            StackTrace.current,
+          );
         }
       }
       if (removed) {
@@ -552,7 +560,8 @@ mixin _ExportBackupDomain on _ProviderBase {
         // （重启即可读到刚恢复的内容），而不是静默毁掉恢复结果。
         if (fileReplaced && !restored) {
           _storageWriteBlocked = true;
-          _startupNotice = '备份已写入，但恢复后的数据读取校验未通过；'
+          _startupNotice =
+              '备份已写入，但恢复后的数据读取校验未通过；'
               '为避免覆盖刚恢复的内容，本次已暂停写入，请重启程序后确认。';
           _startupNoticeIsError = true;
           _lastSaveFailed = true;

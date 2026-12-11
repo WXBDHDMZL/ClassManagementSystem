@@ -147,6 +147,12 @@ class StorageService {
   @visibleForTesting
   static bool debugForceSaveFailure = false;
 
+  /// 测试专用：累计 `_saveDataNow` 真正执行的次数，用于验证一次变更只落盘
+  /// 一次（记录弹窗延迟修复：`addRecord()` 已入队写盘时，`saveNow()` 不应
+  /// 再排一次整库写盘）。
+  @visibleForTesting
+  static int debugSaveCount = 0;
+
   /// 测试专用：清空已初始化的密钥，便于模拟换机/换用户后重新初始化。
   @visibleForTesting
   static void debugResetKey() {
@@ -1160,6 +1166,7 @@ class StorageService {
   }
 
   Future<bool> _saveDataNow(AppData data) async {
+    if (!kReleaseMode) debugSaveCount++;
     if (debugForceSaveFailure && !kReleaseMode) {
       appendErrorLog(
         'storage_service',

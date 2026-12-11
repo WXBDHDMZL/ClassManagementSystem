@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -11,6 +12,17 @@ import 'package:class_management_system/services/storage_service.dart';
 import 'package:class_management_system/widgets/record_dialog.dart';
 
 import 'test_helpers.dart';
+
+/// 保存永远"在途"的 Provider：只用于验证弹窗不等待落盘就关闭。
+class _BlockingSaveProvider extends AppDataProvider {
+  final Completer<bool> saveCompleter = Completer<bool>();
+
+  @override
+  bool get storageInitialized => true;
+
+  @override
+  Future<bool> saveNow() => saveCompleter.future;
+}
 
 void main() {
   group('审计 K-R-08：批量追加按名单去重', () {
@@ -100,7 +112,7 @@ void main() {
       expect(provider.lastRecordMutationError, isNull);
     });
   });
-  group('审计 K-R-01（E2）：已初始化存储但写盘失败时，弹窗不关闭并如实报错', () {
+  group('审计 K-R-01（E2）：写盘失败时仍如实报错，但不再阻塞弹窗关闭', () {
     late Directory storageRoot;
 
     setUp(() {
@@ -125,7 +137,7 @@ void main() {
       await deleteStorageTestRoot(storageRoot);
     });
 
-    testWidgets('提交记录 -> 保存失败 -> 弹窗保留 + 提示"记录未能写入磁盘"', (tester) async {
+    testWidgets('提交记录 -> 保存失败 -> 弹窗立即关闭 + 提示"记录未能写入磁盘"', (tester) async {
       tester.view.physicalSize = const Size(1400, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -147,16 +159,28 @@ void main() {
           value: provider,
           child: testApp(
             theme: AppTheme.light(),
-            home: const Scaffold(
-              body: RecordDialog(
-                studentName: '张三',
-                targetDate: '2026-11-30',
-                isAppend: true,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const RecordDialog(
+                        studentName: '张三',
+                        targetDate: '2026-11-30',
+                        isAppend: true,
+                      ),
+                    ),
+                    child: const Text('打开记录框'),
+                  ),
+                ),
               ),
             ),
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('打开记录框'));
       await tester.pumpAndSettle();
 
       // 原因必填：先选一个原因，确保提交会走到"写盘"这一步。
@@ -168,11 +192,64 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('记录未能写入磁盘，请检查磁盘空间或目录权限后重试'), findsOneWidget);
-      // 弹窗仍在：用户的数据没有落盘，不能给出"已保存"的假象。
-      expect(find.byType(RecordDialog), findsOneWidget);
-      expect(find.text('确认'), findsOneWidget);
+      // 体验修复：提交后先关窗再等待整库写盘，避免大库上点「确认」后
+      // 弹窗僵住；写盘失败仍会如实报错，并回滚内存，不谎报成功。
+      expect(find.byType(RecordDialog), findsNothing);
       // 落盘失败后内存已回滚：重试不会写出两条重复记录。
       expect(provider.appData.recordsByDate['2026-11-30'] ?? const [], isEmpty);
+    });
+  });
+
+  group('记录弹窗延迟（体验）', () {
+    testWidgets('点确认后弹窗先关闭，写盘仍在进行中', (tester) async {
+      tester.view.physicalSize = const Size(1400, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final provider = _BlockingSaveProvider();
+      provider.appData.setStudents(const ['张三']);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppDataProvider>.value(
+          value: provider,
+          child: testApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const RecordDialog(
+                        studentName: '张三',
+                        targetDate: '2026-11-30',
+                        isAppend: true,
+                      ),
+                    ),
+                    child: const Text('打开记录框'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('打开记录框'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('讲话').first);
+      await tester.pump();
+      await tester.tap(find.text('确认'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // 写盘还没完成（Completer 未完成），但弹窗已经消失。
+      expect(provider.saveCompleter.isCompleted, isFalse);
+      expect(find.byType(RecordDialog), findsNothing);
+
+      provider.saveCompleter.complete(true);
+      await tester.pump();
     });
   });
 

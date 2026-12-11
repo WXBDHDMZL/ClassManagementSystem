@@ -16,7 +16,9 @@ import 'dart:io';
 import '../utils/app_date.dart';
 import '../utils/student_name.dart' as student_name;
 import '../utils/record_text.dart';
+
 import 'package:flutter/foundation.dart';
+
 import '../models/app_data.dart';
 import '../models/student_record.dart';
 import '../models/app_settings.dart';
@@ -145,6 +147,14 @@ abstract class _ProviderBase extends ChangeNotifier {
 
   /// 串行化写盘队列：避免批量追加时并发写同一文件导致损坏。
   Future<void> _pendingSave = Future<void>.value();
+
+  /// 写盘序号：`_save()` 每次真正入队 +1，任务完成后把对应序号记为已完成。
+  ///
+  /// 用途：`saveNow()` 在"变更刚调用过 `_save()`、写盘仍在队列里"时直接等待
+  /// 既有任务，避免同一次变更连写两遍整库（一次记录会因此多花一整次
+  /// JSON 编码 + 加密 + 原子写的钱，大库上就是可感知的卡顿）。
+  int _enqueuedSaveSerial = 0;
+  int _completedSaveSerial = 0;
   int _idCounter = 0;
 
   /// 最近一次成功新增记录的撤销快照（运行期，不持久化）。
@@ -1016,14 +1026,21 @@ abstract class _ProviderBase extends ChangeNotifier {
     // 修复（审查 三-1）：**先通知界面，再落盘** —— 此前通知被推迟到全库加密
     // 写盘之后，用户改动与界面刷新之间隔了一次磁盘 IO（数据量大时可感知延迟）。
     notifyListeners();
+    final serial = ++_enqueuedSaveSerial;
     final task = _pendingSave.then((_) async {
-      final ok = await _storageService.saveData(_appData);
-      final changed = _lastSaveFailed != !ok;
-      _lastSaveFailed = !ok;
-      // 第 1 轮 G-1 修复：仅当失败态**翻转**时才再通知。主界面"保存失败"横幅与
-      // toast 都以 saveFailed 为数据源，翻转时必须通知；而"成功且此前也成功"时
-      // 这次通知只会引发一轮多余的全量 rebuild（高频操作下可感知）。
-      if (changed) notifyListeners();
+      try {
+        final ok = await _storageService.saveData(_appData);
+        final changed = _lastSaveFailed != !ok;
+        _lastSaveFailed = !ok;
+        // 第 1 轮 G-1 修复：仅当失败态**翻转**时才再通知。主界面"保存失败"横幅与
+        // toast 都以 saveFailed 为数据源，翻转时必须通知；而"成功且此前也成功"时
+        // 这次通知只会引发一轮多余的全量 rebuild（高频操作下可感知）。
+        if (changed) notifyListeners();
+      } finally {
+        // 失败（含抛异常）也要推进序号：否则 saveNow() 会以为这次写盘还在
+        // 队列里，永远只 await 旧链、不再补写。
+        if (serial > _completedSaveSerial) _completedSaveSerial = serial;
+      }
     });
     // 修复（审查 P1-2）：任务链必须带 onError 兜底 —— 否则一旦某次保存抛错，
     // `_pendingSave` 会进入错误态，此后所有 `.then(...)` 回调都不再执行，
@@ -1278,8 +1295,9 @@ abstract class _ProviderBase extends ChangeNotifier {
       for (final record in entry.value) {
         final stored = record.date;
         final date = (stored == null || stored.isEmpty) ? entry.key : stored;
-        final normalized =
-            date == stored ? record : record.copyWith(date: date);
+        final normalized = date == stored
+            ? record
+            : record.copyWith(date: date);
         if (date != entry.key) moved++;
         rebuilt.putIfAbsent(date, () => []).add(normalized);
       }
@@ -1302,8 +1320,9 @@ abstract class _ProviderBase extends ChangeNotifier {
         // 审计 P2-20：记录自身的日期才是归属日。桶键与 record.date 不一致
         // （历史导入/手工改期遗留）时，不能把区间外的记录混进统计。
         final recordDate = record.date;
-        final effectiveDate =
-            (recordDate == null || recordDate.isEmpty) ? entry.key : recordDate;
+        final effectiveDate = (recordDate == null || recordDate.isEmpty)
+            ? entry.key
+            : recordDate;
         if (!dateSet.contains(effectiveDate)) continue;
         allRecords.add(record);
       }
@@ -1341,12 +1360,14 @@ abstract class _ProviderBase extends ChangeNotifier {
     final records = _appData.recordsByDate[today] ?? const <StudentRecord>[];
     // B-D-03：今日列表必须与统计/导出使用同一套“启用类型”过滤，否则停用
     // “批评”后今日仍显示批评记录，用户会以为设置没有生效。
-    return List<StudentRecord>.unmodifiable(records.where((record) {
-      final praise = StatisticsService.isPraiseType(record.operationType);
-      return praise == true
-          ? _appData.settings.praiseEnabled
-          : _appData.settings.criticismEnabled;
-    }));
+    return List<StudentRecord>.unmodifiable(
+      records.where((record) {
+        final praise = StatisticsService.isPraiseType(record.operationType);
+        return praise == true
+            ? _appData.settings.praiseEnabled
+            : _appData.settings.criticismEnabled;
+      }),
+    );
   }
 
   List<String> getHistoryDates() {
@@ -1571,8 +1592,11 @@ abstract class _ProviderBase extends ChangeNotifier {
         // 删除其中一条时，如果还有另一条记录能解释这格考勤，应把它改挂到
         // 存活记录上，而不是把考勤一起删掉（否则剩余记录仍在统计里，
         // 考勤却永久消失）。
-        final replacement =
-            _findAttendanceReplacement(date, attendance, recordId);
+        final replacement = _findAttendanceReplacement(
+          date,
+          attendance,
+          recordId,
+        );
         if (replacement != null) {
           list[i] = attendance.copyWith(syncedRecordId: replacement.id);
           changed = true;
@@ -1603,8 +1627,9 @@ abstract class _ProviderBase extends ChangeNotifier {
         if (record.studentName != attendance.studentName) continue;
         if (record.operationType != '批评') continue;
         final recordDate = record.date;
-        final effectiveDate =
-            (recordDate == null || recordDate.isEmpty) ? entry.key : recordDate;
+        final effectiveDate = (recordDate == null || recordDate.isEmpty)
+            ? entry.key
+            : recordDate;
         if (effectiveDate != date) continue;
         final periodKey = record.periodKey.isEmpty
             ? AttendanceRecord.allDayKey
@@ -2045,8 +2070,7 @@ abstract class _ProviderBase extends ChangeNotifier {
       _log('考勤登记', '拒绝非法日期：$date');
       return 0;
     }
-    if (value.isNotEmpty &&
-        AttendanceRecord.validateStatus(value) != null) {
+    if (value.isNotEmpty && AttendanceRecord.validateStatus(value) != null) {
       _log('考勤登记', '拒绝非法状态：$value');
       return 0;
     }
@@ -2286,7 +2310,11 @@ abstract class _ProviderBase extends ChangeNotifier {
   List<StudentRecord> _recordsOf(String date) =>
       _appData.recordsByDate.putIfAbsent(date, () => <StudentRecord>[]);
 
-  void _removeRecordsByIds(String date, Set<String> ids, {Set<String>? altDates}) {
+  void _removeRecordsByIds(
+    String date,
+    Set<String> ids, {
+    Set<String>? altDates,
+  }) {
     var removed = 0;
     void removeIn(String bucket) {
       final records = _appData.recordsByDate[bucket];
@@ -2326,9 +2354,15 @@ abstract class _ProviderBase extends ChangeNotifier {
   /// 只有这类记录允许被考勤侧联动删除；老师手工录入的一律保留。
   /// 在 [date] 桶（找不到时按 [altDate] 桶兜底）内判断某条记录是否
   /// "考勤同步"自动生成的派生记录（remark 标记"考勤同步"）。
-  bool _isAttendanceGeneratedRecord(String date, String recordId,
-      [String? altDate]) {
-    for (final bucket in {date, if (altDate != null && altDate != date) altDate}) {
+  bool _isAttendanceGeneratedRecord(
+    String date,
+    String recordId, [
+    String? altDate,
+  ]) {
+    for (final bucket in {
+      date,
+      if (altDate != null && altDate != date) altDate,
+    }) {
       final records = _appData.recordsByDate[bucket];
       if (records == null) continue;
       for (final record in records) {

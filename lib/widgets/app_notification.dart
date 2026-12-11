@@ -545,6 +545,18 @@ AppNoticeHandle showUndoTopSnackBar(
       'showUndoTopSnackBar 需要 AppNotificationScope，请将它挂在 Navigator 外层。',
     );
   }
+  return showUndoTopSnackBarWith(controller, message, onUndo: onUndo);
+}
+
+/// [showUndoTopSnackBar] 的控制器版本。
+///
+/// 供"先关闭对话框、再等待落盘"的调用方使用：原 BuildContext 在 `pop()` 后
+/// 已失效，但通知控制器挂在 Navigator 外层，仍可安全显示落盘结果。
+AppNoticeHandle showUndoTopSnackBarWith(
+  AppNoticeController controller,
+  String message, {
+  required Future<UndoResult> Function() onUndo,
+}) {
   return controller.show(
     message,
     kind: AppNoticeKind.success,
