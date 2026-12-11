@@ -183,7 +183,8 @@ mixin _ExportBackupDomain on _ProviderBase {
   /// 存有其它软件 `*.enc` 的目录。此前只要目录不在数据目录范围内，就按
   /// “`.enc` 即备份”删除，会顺手删掉与本草稿无关的文件。删除是**不可恢复**
   /// 操作，因此只认本程序自己写的名字，宁可有插件式手工备份漏删。
-  static String get _ourBackupPrefix => '${AppDataProvider.backupFilePrefix}_';
+  static String get _ourBackupPrefix =>
+      '${AppDataProvider.backupFilePrefix}_';
 
   /// 是否本程序生成的备份文件（`班级管理系统_备份_<时间戳或自定义>.enc`）。
   static bool _isOurBackupName(String name) =>
@@ -272,11 +273,7 @@ mixin _ExportBackupDomain on _ProviderBase {
           await entity.delete();
           removed = true;
         } on Object catch (e) {
-          appendErrorLog(
-            'app_data_provider',
-            '删除本地备份失败 $e',
-            StackTrace.current,
-          );
+          appendErrorLog('app_data_provider', '删除本地备份失败 $e', StackTrace.current);
         }
       }
       if (removed) {
@@ -560,8 +557,7 @@ mixin _ExportBackupDomain on _ProviderBase {
         // （重启即可读到刚恢复的内容），而不是静默毁掉恢复结果。
         if (fileReplaced && !restored) {
           _storageWriteBlocked = true;
-          _startupNotice =
-              '备份已写入，但恢复后的数据读取校验未通过；'
+          _startupNotice = '备份已写入，但恢复后的数据读取校验未通过；'
               '为避免覆盖刚恢复的内容，本次已暂停写入，请重启程序后确认。';
           _startupNoticeIsError = true;
           _lastSaveFailed = true;

@@ -14,7 +14,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../providers/app_data_provider.dart';
 import '../constants/attendance_feature.dart';
 import '../constants/time_periods.dart';
@@ -149,13 +148,12 @@ class _RecordDialogState extends State<RecordDialog> {
     } else {
       // 默认类型必须收敛到"启用的记录类型"：设置里停用批评后，
       // 出厂默认（批评）会让界面只剩未选中的"表扬"，却仍按批评提交。
-      _operationType = _enabledOperationType(
-        widget.initialOperationType ?? _defaultOperationType(),
-      );
-      if (Provider.of<AppDataProvider>(
-        context,
-        listen: false,
-      ).appData.settings.autoSelectPeriod) {
+      _operationType =
+          _enabledOperationType(widget.initialOperationType ?? _defaultOperationType());
+      if (Provider.of<AppDataProvider>(context, listen: false)
+          .appData
+          .settings
+          .autoSelectPeriod) {
         _selectedPeriod = _getCurrentPeriod();
       }
     }
@@ -170,10 +168,8 @@ class _RecordDialogState extends State<RecordDialog> {
 
   /// 记录对话框的默认操作类型：可固定表扬/批评，或跟随上次使用。
   String _defaultOperationType() {
-    final settings = Provider.of<AppDataProvider>(
-      context,
-      listen: false,
-    ).appData.settings;
+    final settings =
+        Provider.of<AppDataProvider>(context, listen: false).appData.settings;
     switch (settings.recordDefaultType) {
       case 1:
         return '批评';
@@ -187,10 +183,8 @@ class _RecordDialogState extends State<RecordDialog> {
   /// 把期望的操作类型收敛到"设置里启用的记录类型"：
   /// 停用的类型不能作为默认值（两者至少启用一个，故一定有可用类型）。
   String _enabledOperationType(String preferred) {
-    final settings = Provider.of<AppDataProvider>(
-      context,
-      listen: false,
-    ).appData.settings;
+    final settings =
+        Provider.of<AppDataProvider>(context, listen: false).appData.settings;
     if (preferred == '表扬' && !settings.praiseEnabled) return '批评';
     if (preferred == '批评' && !settings.criticismEnabled) return '表扬';
     return preferred;
@@ -633,8 +627,9 @@ class _RecordDialogState extends State<RecordDialog> {
                             ? '收起'
                             : '展开全部（${_currentReasons.length}）',
                       ),
-                      onPressed: () =>
-                          setState(() => _showAllReasons = !_showAllReasons),
+                      onPressed: () => setState(
+                        () => _showAllReasons = !_showAllReasons,
+                      ),
                     ),
                 ],
               ),
@@ -776,10 +771,8 @@ class _RecordDialogState extends State<RecordDialog> {
 
   /// 当前选中的类型是否已在设置里停用（编辑历史记录时可能出现）。
   bool get _operationTypeDisabled {
-    final settings = Provider.of<AppDataProvider>(
-      context,
-      listen: false,
-    ).appData.settings;
+    final settings =
+        Provider.of<AppDataProvider>(context, listen: false).appData.settings;
     return (_operationType == '表扬' && !settings.praiseEnabled) ||
         (_operationType == '批评' && !settings.criticismEnabled);
   }

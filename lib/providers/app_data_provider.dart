@@ -16,9 +16,7 @@ import 'dart:io';
 import '../utils/app_date.dart';
 import '../utils/student_name.dart' as student_name;
 import '../utils/record_text.dart';
-
 import 'package:flutter/foundation.dart';
-
 import '../models/app_data.dart';
 import '../models/student_record.dart';
 import '../models/app_settings.dart';
@@ -1295,9 +1293,8 @@ abstract class _ProviderBase extends ChangeNotifier {
       for (final record in entry.value) {
         final stored = record.date;
         final date = (stored == null || stored.isEmpty) ? entry.key : stored;
-        final normalized = date == stored
-            ? record
-            : record.copyWith(date: date);
+        final normalized =
+            date == stored ? record : record.copyWith(date: date);
         if (date != entry.key) moved++;
         rebuilt.putIfAbsent(date, () => []).add(normalized);
       }
@@ -1320,9 +1317,8 @@ abstract class _ProviderBase extends ChangeNotifier {
         // 审计 P2-20：记录自身的日期才是归属日。桶键与 record.date 不一致
         // （历史导入/手工改期遗留）时，不能把区间外的记录混进统计。
         final recordDate = record.date;
-        final effectiveDate = (recordDate == null || recordDate.isEmpty)
-            ? entry.key
-            : recordDate;
+        final effectiveDate =
+            (recordDate == null || recordDate.isEmpty) ? entry.key : recordDate;
         if (!dateSet.contains(effectiveDate)) continue;
         allRecords.add(record);
       }
@@ -1360,14 +1356,12 @@ abstract class _ProviderBase extends ChangeNotifier {
     final records = _appData.recordsByDate[today] ?? const <StudentRecord>[];
     // B-D-03：今日列表必须与统计/导出使用同一套“启用类型”过滤，否则停用
     // “批评”后今日仍显示批评记录，用户会以为设置没有生效。
-    return List<StudentRecord>.unmodifiable(
-      records.where((record) {
-        final praise = StatisticsService.isPraiseType(record.operationType);
-        return praise == true
-            ? _appData.settings.praiseEnabled
-            : _appData.settings.criticismEnabled;
-      }),
-    );
+    return List<StudentRecord>.unmodifiable(records.where((record) {
+      final praise = StatisticsService.isPraiseType(record.operationType);
+      return praise == true
+          ? _appData.settings.praiseEnabled
+          : _appData.settings.criticismEnabled;
+    }));
   }
 
   List<String> getHistoryDates() {
@@ -1592,11 +1586,8 @@ abstract class _ProviderBase extends ChangeNotifier {
         // 删除其中一条时，如果还有另一条记录能解释这格考勤，应把它改挂到
         // 存活记录上，而不是把考勤一起删掉（否则剩余记录仍在统计里，
         // 考勤却永久消失）。
-        final replacement = _findAttendanceReplacement(
-          date,
-          attendance,
-          recordId,
-        );
+        final replacement =
+            _findAttendanceReplacement(date, attendance, recordId);
         if (replacement != null) {
           list[i] = attendance.copyWith(syncedRecordId: replacement.id);
           changed = true;
@@ -1627,9 +1618,8 @@ abstract class _ProviderBase extends ChangeNotifier {
         if (record.studentName != attendance.studentName) continue;
         if (record.operationType != '批评') continue;
         final recordDate = record.date;
-        final effectiveDate = (recordDate == null || recordDate.isEmpty)
-            ? entry.key
-            : recordDate;
+        final effectiveDate =
+            (recordDate == null || recordDate.isEmpty) ? entry.key : recordDate;
         if (effectiveDate != date) continue;
         final periodKey = record.periodKey.isEmpty
             ? AttendanceRecord.allDayKey
@@ -2070,7 +2060,8 @@ abstract class _ProviderBase extends ChangeNotifier {
       _log('考勤登记', '拒绝非法日期：$date');
       return 0;
     }
-    if (value.isNotEmpty && AttendanceRecord.validateStatus(value) != null) {
+    if (value.isNotEmpty &&
+        AttendanceRecord.validateStatus(value) != null) {
       _log('考勤登记', '拒绝非法状态：$value');
       return 0;
     }
@@ -2310,11 +2301,7 @@ abstract class _ProviderBase extends ChangeNotifier {
   List<StudentRecord> _recordsOf(String date) =>
       _appData.recordsByDate.putIfAbsent(date, () => <StudentRecord>[]);
 
-  void _removeRecordsByIds(
-    String date,
-    Set<String> ids, {
-    Set<String>? altDates,
-  }) {
+  void _removeRecordsByIds(String date, Set<String> ids, {Set<String>? altDates}) {
     var removed = 0;
     void removeIn(String bucket) {
       final records = _appData.recordsByDate[bucket];
@@ -2354,15 +2341,9 @@ abstract class _ProviderBase extends ChangeNotifier {
   /// 只有这类记录允许被考勤侧联动删除；老师手工录入的一律保留。
   /// 在 [date] 桶（找不到时按 [altDate] 桶兜底）内判断某条记录是否
   /// "考勤同步"自动生成的派生记录（remark 标记"考勤同步"）。
-  bool _isAttendanceGeneratedRecord(
-    String date,
-    String recordId, [
-    String? altDate,
-  ]) {
-    for (final bucket in {
-      date,
-      if (altDate != null && altDate != date) altDate,
-    }) {
+  bool _isAttendanceGeneratedRecord(String date, String recordId,
+      [String? altDate]) {
+    for (final bucket in {date, if (altDate != null && altDate != date) altDate}) {
       final records = _appData.recordsByDate[bucket];
       if (records == null) continue;
       for (final record in records) {
