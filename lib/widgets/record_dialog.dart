@@ -445,16 +445,7 @@ class _RecordDialogState extends State<RecordDialog> {
     String message, {
     required AppNoticeController? noticeController,
   }) async {
-    // 提示先出现，再等落盘：整库加密写盘在真实大库上可达秒级，不能让用户点完
-    // 「确认」后既看不到弹窗、也看不到任何通知。这里先给「正在保存」，落盘完成
-    // 后再用成功/撤销提示替换；失败则替换为错误提示，不谎报成功。
-    final pending = noticeController?.show(
-      '$message（正在保存…）',
-      kind: AppNoticeKind.info,
-      duration: const Duration(seconds: 10),
-    );
     final saved = await _persistAfterClose(provider);
-    pending?.dismiss();
     if (!saved) {
       noticeController?.show(
         '记录未能写入磁盘，请检查磁盘空间或目录权限后重试',

@@ -247,13 +247,12 @@ void main() {
       // 写盘还没完成（Completer 未完成），但弹窗已经消失。
       expect(provider.saveCompleter.isCompleted, isFalse);
       expect(find.byType(RecordDialog), findsNothing);
-      // 提示不能跟着落盘一起等：保存还在途时，顶部就应该出现「正在保存…」。
-      expect(find.textContaining('正在保存'), findsOneWidget);
+      // 用户明确要求去掉中间「正在保存…」提示，只保留落盘后的成功/撤销提示。
+      expect(find.textContaining('正在保存'), findsNothing);
 
       provider.saveCompleter.complete(true);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
-      expect(find.textContaining('正在保存'), findsNothing);
       expect(find.textContaining('已追加：张三'), findsOneWidget);
     });
   });
