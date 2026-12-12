@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.9
+ * 版本 (Version): V5.3.10
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -60,7 +60,10 @@ class BackupSettingsPage extends StatelessWidget {
                 final path = result?.toFilePath();
                 if (path == null || !context.mounted) return;
                 provider.setBackupPath(path);
+                // 先反馈再等落盘：设置更改已经进入内存，写入磁盘可能耗时。
+                final pending = showTopSnackBar(context, '备份位置已更新（正在保存…）');
                 final saved = await provider.saveNow();
+                pending.dismiss();
                 if (!context.mounted) return;
                 showTopSnackBar(
                   context,

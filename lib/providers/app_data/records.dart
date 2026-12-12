@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.9
+ * 版本 (Version): V5.3.10
  * 创建日期 (Created): 2026-07-25
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -146,13 +146,18 @@ mixin _RecordsDomain on _ProviderBase {
     // 审计 P1-6：撤销快照必须先于任何可能通知界面的步骤（_applyRecordSideEffects
     // 会派生考勤并 _save()/notify）——否则监听者在回调里撤销会回滚到上一次操作。
     _lastRecordUndo = _RecordUndo.add([(recordId: record.id, date: today)]);
-    _applyRecordSideEffects(record);
-    _log(
-      '新增记录',
-      '$studentName · $operationType · ${record.reasons} · '
-          '${getTimePeriodName(periodKey)}${remark.isEmpty ? '' : ' · 备注：$remark'}',
-    );
-    _save();
+    // 单条新增也要把派生考勤与记录本身合并成一次落盘：批评记录命中考勤同步时，
+    // _applyRecordSideEffects → setAttendanceForStudents 会先触发一次 _save()，
+    // 若这里再 _save()，同一次点击会排队整库加密写盘两遍，大库上提示明显变慢。
+    _batch(() {
+      _applyRecordSideEffects(record);
+      _log(
+        '新增记录',
+        '$studentName · $operationType · ${record.reasons} · '
+            '${getTimePeriodName(periodKey)}${remark.isEmpty ? '' : ' · 备注：$remark'}',
+      );
+      _save();
+    });
     return record;
   }
 
@@ -275,7 +280,8 @@ mixin _RecordsDomain on _ProviderBase {
     final keepUnidentifiedPeriod =
         (sameAsOriginal || periodKey.isEmpty) &&
         (record.periodKey.isEmpty ||
-            (!isKnownPeriodKey(record.periodKey) && record.periodName.isNotEmpty));
+            (!isKnownPeriodKey(record.periodKey) &&
+                record.periodName.isNotEmpty));
     // N-2：编辑与新增必须同一套长度/净化规则（此前编辑不截断 →
     // 同一份数据里存在两种规则）。这里直接复用 _buildRecord 的净化逻辑。
     final updatedRecord = _buildRecord(
