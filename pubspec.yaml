@@ -2,7 +2,7 @@ name: class_management_system
 description: "班级管理系统：面向班主任的记录、考勤与统计工具。"
 publish_to: 'none'
 
-version: 5.3.11+205
+version: 5.3.12+206
 environment:
   sdk: ^3.14.0
   flutter: ">=3.50.0"
