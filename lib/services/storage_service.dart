@@ -13,6 +13,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:async';
 
 import 'atomic_file.dart';
 import 'backup_crypto.dart';
@@ -713,10 +714,21 @@ class StorageService {
   /// 审查 K-D-03：清理前必须先确认 `.bak` 仍可用。`.bak` 缺失或解不开时，
   /// `.bak.next` 是磁盘上**唯一**一份较新的完整快照，直接删掉等于把"上一次
   /// 成功保存前的数据"永久丢弃（旧实现每次启动都会这么删一次）。
-  Future<void> _discardPendingBackup(String filePath) async {
+  ///
+  /// [bakJustPromoted] 为 true 时跳过"`.bak` 是否可用"的两次整库解密+解析：
+  /// 调用方刚刚在本轮保存里把 `.bak.next`（= 已用摘要校验过的旧主文件副本）
+  /// 提升成了 `.bak`，内容必然可解，再解两遍只是白等几百毫秒。
+  Future<void> _discardPendingBackup(
+    String filePath, {
+    bool bakJustPromoted = false,
+  }) async {
     try {
       final next = File('$filePath.bak.next');
       if (!await next.exists()) return;
+      if (bakJustPromoted) {
+        await next.delete();
+        return;
+      }
       final bak = File('$filePath.bak');
       final bakUsable = await _tryLoadFile(bak.path) != null;
       if (!bakUsable) {
@@ -1220,7 +1232,12 @@ class StorageService {
         appendErrorLog('storage_service', '损坏主文件未隔离，已阻止自动覆盖', null);
         return false;
       }
-      final encrypted = await _encodeDataInBackground(data);
+      // 编码先丢到后台 isolate：它与下面的"旧主文件校验 + 快照"互不依赖，
+      // 串行等待等于把两段耗时直接相加（实测整库保存里这是最大的一块空等）。
+      final encodeFuture = _encodeDataInBackground(data);
+      // 预挂兜底：若下面的校验/快照步骤提前抛错而没人 await 这个 Future，
+      // 后台编码的异常会变成"未处理异步错误"（测试里直接判失败）。
+      unawaited(encodeFuture.catchError((Object _) => ''));
       // 审计 P2-7：备份轮转的中间态标记 —— 快照写成 `.bak.next` 后，只有主文件
       // 写入成功才把它 rename 成 `.bak`；主文件写失败则丢弃快照，`.bak` 保持
       // 仍是上一份可用备份（旧实现先覆盖 `.bak` 再写主文件，主写失败就丢档）。
@@ -1287,15 +1304,26 @@ class StorageService {
       // 原子写（P1-4 修复）：统一走 AtomicFile（唯一临时文件 + rename 直接覆盖
       // + Windows 偶发拒绝访问的退避重试）。此前"先删主文件再改名"存在主文件
       // 消失的时间窗，掉电/进程被杀会丢主文件；两套实现也已合并为一套。
+      final encrypted = await encodeFuture;
       await AtomicFile.writeString(filePath, encrypted);
       // 主文件已就位，把之前的旧版快照提升为正式 `.bak`。
       if (backupRotationPending) {
         try {
-          await AtomicFile.copyAtomic('$filePath.bak.next', '$filePath.bak');
+          // 快照本身就是一份完整落盘的旧主文件，优先直接换名（同卷内近似 O(1)，
+          // 不再多写一份 800KB）；换名失败（`.bak` 被杀软/索引器占用等）再退回
+          // 原来的原子复制，语义不变。
+          try {
+            await AtomicFile.moveAtomic('$filePath.bak.next', '$filePath.bak');
+          } on Object catch (e) {
+            debugPrint('快照换名失败，退回复制：$e');
+            await AtomicFile.copyAtomic('$filePath.bak.next', '$filePath.bak');
+          }
           backupRotationPending = false;
           // 审计 C-06：轮转成功后必须删掉 `.bak.next`。旧实现只在失败分支删，
           // 于是每次保存都会在数据目录里多留一份与 `.bak` 同内容的整份数据。
-          await _discardPendingBackup(filePath);
+          // 换名成功时 `.bak.next` 已不存在；复制路径留下的那份与刚写好的
+          // `.bak` 逐字节相同，不必再整库解密两遍确认可用。
+          await _discardPendingBackup(filePath, bakJustPromoted: true);
         } on Object catch (e, s) {
           debugPrint('提升 .bak 快照失败（主文件已写入成功）：$e');
           appendErrorLog('storage_service', e, s);

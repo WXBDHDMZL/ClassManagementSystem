@@ -111,6 +111,24 @@ class AtomicFile {
     });
   }
 
+  /// 原子换名：把**已经完整落盘**的 [sourcePath] 直接 rename 成 [destPath]。
+  ///
+  /// 与 [copyAtomic] 的区别是不复制内容（同卷内近似 O(1)，不再多写一份整库
+  /// 数据）；适用于"快照本身已写好并 flush，只差换成正式文件名"的场景。
+  ///
+  /// 与 [adoptTempFile] 的区别是**重试耗尽后不删除源文件**：调用方在换名失败
+  /// 时还要退回复制路径，源文件是唯一可用的中间态，删掉等于把快照丢了。
+  static Future<void> moveAtomic(String sourcePath, String destPath) {
+    return _write(destPath, () async {
+      await _ensureParent(destPath);
+      await _renameWithRetry(
+        File(sourcePath),
+        destPath,
+        deleteOnExhaustion: false,
+      );
+    });
+  }
+
   /// 在目标同目录下写临时文件并 rename 覆盖目标。
   ///
   /// 审计 A-22：此前只有 rename 阶段（且只对 [FileSystemException]）会清理临时文件，
@@ -183,7 +201,14 @@ class AtomicFile {
 
   /// Windows 上目标文件可能被杀毒软件/索引器短暂占用导致 rename 拒绝访问，
   /// 这里做有限次退避重试（实测 errno=5 为偶发）。
-  static Future<void> _renameWithRetry(File temp, String path) async {
+  ///
+  /// [deleteOnExhaustion] 为 false 时，重试耗尽后**保留源文件**（用于
+  /// [moveAtomic]：源文件是调用方还要退回复制路径的中间态）。
+  static Future<void> _renameWithRetry(
+    File temp,
+    String path, {
+    bool deleteOnExhaustion = true,
+  }) async {
     for (var attempt = 0; ; attempt++) {
       try {
         final override = debugRenameOverride;
@@ -201,10 +226,12 @@ class AtomicFile {
         if (attempt >= 5) {
           // 修复（1.30）：重试耗尽后清掉临时文件 —— 此前每次保存失败都在
           // 文档目录留下一个 .tmp（被杀毒软件占用时反复失败会持续堆积）。
-          try {
-            if (await temp.exists()) await temp.delete();
-          } catch (_) {
-            // 清理失败不影响主流程。
+          if (deleteOnExhaustion) {
+            try {
+              if (await temp.exists()) await temp.delete();
+            } catch (_) {
+              // 清理失败不影响主流程。
+            }
           }
           rethrow;
         }

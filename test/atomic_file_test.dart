@@ -104,4 +104,44 @@ void main() {
     );
     expect(tmpFiles(), isEmpty);
   });
+
+  test('moveAtomic：源文件直接换名成目标（不复制内容、不留临时文件）', () async {
+    final source = File('${tempDir.path}/move_src.txt')
+      ..writeAsStringSync('快照内容');
+    final dest = '${tempDir.path}/move_dst.txt';
+    File(dest).writeAsStringSync('旧目标');
+
+    await AtomicFile.moveAtomic(source.path, dest);
+
+    expect(File(dest).readAsStringSync(), '快照内容');
+    expect(source.existsSync(), isFalse, reason: '换名成功后源文件不应再存在');
+    expect(tmpFiles(), isEmpty, reason: 'moveAtomic 不经过临时文件');
+  });
+
+  test('moveAtomic rename 始终失败：源文件必须保留（调用方还要退回复制路径）', () async {
+    final source = File('${tempDir.path}/move_src2.txt')
+      ..writeAsStringSync('唯一可用的快照');
+    final dest = '${tempDir.path}/move_dst2.txt';
+    File(dest).writeAsStringSync('旧目标');
+    AtomicFile.debugRenameOverride = (temp, target) async {
+      throw const FileSystemException('注入故障：目标被短暂占用');
+    };
+
+    await expectLater(
+      AtomicFile.moveAtomic(source.path, dest),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(
+      source.existsSync(),
+      isTrue,
+      reason: '重试耗尽后绝不能删源文件：它是调用方退回复制路径的唯一中间态',
+    );
+    expect(source.readAsStringSync(), '唯一可用的快照');
+    expect(
+      File(dest).readAsStringSync(),
+      '旧目标',
+      reason: 'rename 失败不得触碰目标',
+    );
+  });
 }
