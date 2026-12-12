@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -33,8 +33,7 @@ class _AboutUpdateSectionState extends State<AboutUpdateSection> {
         release.tagName,
         AppVersion.version,
       )) {
-        await showDialog<void>(
-          context: context,
+        await showFastDialog<void>(context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('检查更新'),
             content: const Text('当前已是最新版（${AppVersion.version}）。'),

@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -13,7 +13,7 @@
 // 通用"单行/多行文本输入"对话框（V2.30.5，审查报告 四-4 / 五-5）。
 //
 // 为什么必须是 StatefulWidget（而不是"外部建 controller + await 后 dispose"）：
-//   `await showDialog(...)` 在路由被 pop 时**立刻返回**，而对话框退场动画还要跑
+//   `await showFastDialog(...)` 在路由被 pop 时**立刻返回**，而对话框退场动画还要跑
 //   约 200ms；这期间若发生重建（主题/MediaQuery 变化），输入框会用到**已经释放的
 //   controller** → 触发断言或崩溃。项目在 V2.27.7 已经为密码框修过这个 bug，
 //   这里把同一修法推广到其它输入对话框，并把散落的重复实现收拢到一处。
@@ -21,6 +21,7 @@
 // 用法：`final text = await showTextPrompt(context, title: '…', label: '…');`
 
 import 'package:material_ui/material_ui.dart';
+import 'fast_dialog.dart';
 
 class TextPromptDialog extends StatefulWidget {
   const TextPromptDialog({
@@ -118,8 +119,7 @@ Future<String?> showTextPrompt(
   String? helperText,
   String confirmLabel = '确定',
 }) {
-  return showDialog<String>(
-    context: context,
+  return showFastDialog<String>(context,
     builder: (_) => TextPromptDialog(
       title: title,
       label: label,

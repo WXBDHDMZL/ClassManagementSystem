@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -26,6 +26,7 @@ import '../constants/attendance_feature.dart';
 import '../utils/app_date.dart';
 import '../services/statistics_service.dart';
 import './record_dialog.dart';
+import './fast_dialog.dart';
 import './history_dialog.dart';
 import './statistics_dialog.dart';
 import './attendance_dialog.dart';
@@ -503,8 +504,8 @@ class RecordList extends StatelessWidget {
   }
 
   void _doEdit(BuildContext context, StudentRecord record) {
-    showDialog(
-      context: context,
+    showFastDialog(
+      context,
       builder: (context) => RecordDialog(
         studentName: record.studentName,
         editRecord: record,
@@ -588,13 +589,12 @@ class RecordList extends StatelessWidget {
   }
 
   void _showHistory(BuildContext context) {
-    showDialog(context: context, builder: (context) => const HistoryDialog());
+    showFastDialog(context, builder: (context) => const HistoryDialog());
   }
 
   /// 打开数据统计对话框（纯展示，无需密码）。
   void _showStatistics(BuildContext context) {
-    showDialog(
-      context: context,
+    showFastDialog(context,
       builder: (context) => const StatisticsDialog(),
     );
   }

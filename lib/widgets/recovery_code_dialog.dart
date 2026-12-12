@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
  * 你可以依据该许可证使用、修改和再分发本软件；完整条款见根目录 LICENSE.txt。
@@ -20,14 +20,14 @@ import '../services/local_storage_paths.dart';
 import '../services/security_service.dart';
 import '../constants/app_theme.dart';
 import 'record_list.dart' show showTopSnackBar;
+import 'fast_dialog.dart';
 
 /// 忘记密码：用恢复码重置管理密码（一次性恢复码）。
 class RecoveryCodeDialog extends StatefulWidget {
   const RecoveryCodeDialog({super.key});
 
   static Future<bool> show(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
+    final result = await showFastDialog<bool>(context,
       builder: (context) => const RecoveryCodeDialog(),
     );
     return result ?? false;
@@ -53,8 +53,7 @@ class _RecoveryCodeDialogState extends State<RecoveryCodeDialog> {
   }
 
   Future<void> _showNoRecoveryCodeHelp() async {
-    final action = await showDialog<String>(
-      context: context,
+    final action = await showFastDialog<String>(context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('没有可用的恢复码'),
         content: const SingleChildScrollView(

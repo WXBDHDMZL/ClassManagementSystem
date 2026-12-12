@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -34,6 +34,7 @@ import './widgets/header_bar.dart';
 import './widgets/student_card.dart';
 import './widgets/student_picker_dialog.dart';
 import './widgets/record_dialog.dart';
+import './widgets/fast_dialog.dart';
 import './widgets/record_list.dart';
 import './widgets/history_dialog.dart';
 import './widgets/statistics_dialog.dart';
@@ -571,7 +572,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
-  String? _selectedStudent;
 
   /// 批量入口是否持有键盘焦点（审计 K-R-05）。
   bool _batchCellFocused = false;
@@ -676,13 +676,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         // 主窗口已经恢复，右侧今日记录面板就是该入口。
         break;
       case BallMenuAction.history:
-        await showDialog<void>(
-          context: context,
+        await showFastDialog<void>(context,
           builder: (context) => const HistoryDialog(),
         );
       case BallMenuAction.statistics:
-        await showDialog<void>(
-          context: context,
+        await showFastDialog<void>(context,
           builder: (context) => const StatisticsDialog(),
         );
       case BallMenuAction.settings:
@@ -834,12 +832,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _handleStudentTap(String name) {
-    if (_selectedStudent == name) {
-      setState(() => _selectedStudent = null);
-    } else {
-      setState(() => _selectedStudent = name);
-      _openSingleRecord(name);
-    }
+    // 不在打开弹窗前 setState：重建整页 55 张学生卡片会把弹窗路由的首帧
+    // 一起拖后，体感就是“点了名字要等一下才弹”。
+    _openSingleRecord(name);
   }
 
   Future<void> _openSingleRecord(String name) async {
@@ -850,15 +845,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       PasswordAction.recordAddSingle,
       message: '新增记录前请先进入班主任管理。',
     )) {
-      if (mounted) setState(() => _selectedStudent = null);
       return;
     }
     if (!mounted) return;
-    await showDialog(
-      context: context,
+    await showFastDialog(
+      context,
       builder: (context) => RecordDialog(studentName: name),
     );
-    if (mounted) setState(() => _selectedStudent = null);
   }
 
   void _clearStudentSearch() {
@@ -1003,7 +996,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return StudentCard(
           key: ValueKey<String>(name),
           name: name,
-          isSelected: _selectedStudent == name,
+          isSelected: false,
           onTap: () => _handleStudentTap(name),
           fontSize: fontSize,
           todayPraise: counts?.praise ?? 0,
@@ -1017,8 +1010,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (_settingsOpen) return;
     _settingsOpen = true;
     try {
-      await showDialog(
-        context: context,
+      await showFastDialog(context,
         builder: (context) =>
             SettingsPanel(onClose: () => Navigator.pop(context)),
       );

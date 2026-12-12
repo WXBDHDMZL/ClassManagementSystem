@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -130,8 +130,7 @@ class AboutSettingsPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         TextButton(
-          onPressed: () => showDialog(
-            context: context,
+          onPressed: () => showFastDialog(context,
             builder: (context) => const TermsOfServiceDialog(),
           ),
           child: const Text('开源许可与使用说明'),

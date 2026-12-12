@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -18,6 +18,7 @@ import '../services/auth_service.dart';
 import './recovery_code_dialog.dart';
 import './record_list.dart';
 import '../constants/app_theme.dart';
+import 'fast_dialog.dart';
 
 /// 密码验证对话框：改动数据前统一先校验密码。
 ///
@@ -46,8 +47,7 @@ class PasswordPromptDialog extends StatefulWidget {
     AuthCredential credential = AuthCredential.operation,
     String? customLabel,
   }) async {
-    final result = await showDialog<bool>(
-      context: context,
+    final result = await showFastDialog<bool>(context,
       builder: (context) => PasswordPromptDialog(
         message: message,
         credential: credential,
@@ -189,7 +189,7 @@ class _PasswordPromptDialogState extends State<PasswordPromptDialog> {
 ///
 /// 为什么单独做成 StatefulWidget（V2.27.7）：
 /// 此前三处（记录编辑 / 记录删除 / 追加记录）的写法是
-/// `final c = TextEditingController(); await showDialog(...); c.dispose();`
+/// `final c = TextEditingController(); await showFastDialog(...); c.dispose();`
 /// ——`await` 在路由被 pop 时立刻返回，而退场动画还要跑约 200ms；
 /// 若这期间主题/MediaQuery 变化触发路由子树重建，TextField 会去用已 dispose 的
 /// 控制器（debug 断言/异常）。把控制器交给 State 持有后，释放时机与路由子树
@@ -221,8 +221,7 @@ class PasswordInputDialog extends StatefulWidget {
     required String message,
     String? title,
   }) {
-    return showDialog<String>(
-      context: context,
+    return showFastDialog<String>(context,
       builder: (context) => PasswordInputDialog(message: message, title: title),
     );
   }

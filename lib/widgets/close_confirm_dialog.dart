@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -13,6 +13,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/app_settings.dart';
 import '../constants/app_theme.dart';
+import 'fast_dialog.dart';
 
 /// 关闭确认结果：用户选择的行为与是否记住该选择。
 class CloseConfirmResult {
@@ -29,8 +30,7 @@ class CloseConfirmDialog extends StatefulWidget {
 
   /// 弹出对话框并等待用户选择；点击"取消"返回 null（窗口保持打开）。
   static Future<CloseConfirmResult?> show(BuildContext context) {
-    return showDialog<CloseConfirmResult>(
-      context: context,
+    return showFastDialog<CloseConfirmResult>(context,
       builder: (context) => const CloseConfirmDialog(),
     );
   }

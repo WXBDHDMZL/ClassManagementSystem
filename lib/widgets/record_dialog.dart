@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -23,6 +23,7 @@ import '../models/student_record.dart';
 import './identity_picker_dialog.dart';
 import './app_notification.dart';
 import '../utils/app_clock.dart';
+import 'fast_dialog.dart';
 
 /// 打开批量追加对话框（历史记录页与主界面“批量”入口共用）：
 /// 恰好 1 人时按单人追加处理，2 人及以上一次写入。
@@ -37,8 +38,8 @@ Future<void> showAppendRecordDialog(
 }) {
   if (students.isEmpty) return Future<void>.value();
   if (students.length == 1) {
-    return showDialog<void>(
-      context: context,
+    return showFastDialog<void>(
+      context,
       builder: (context) => RecordDialog(
         studentName: students.first,
         targetDate: date,
@@ -47,8 +48,8 @@ Future<void> showAppendRecordDialog(
       ),
     );
   }
-  return showDialog<void>(
-    context: context,
+  return showFastDialog<void>(
+    context,
     builder: (context) => RecordDialog(
       studentName: '',
       targetDate: date,

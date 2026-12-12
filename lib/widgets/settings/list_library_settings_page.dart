@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -49,8 +49,7 @@ class ListLibrarySettingsPage extends StatelessWidget {
               message: '修改学生名单前请先进入班主任管理。',
             );
             if (!verified || !context.mounted) return;
-            await showDialog<void>(
-              context: context,
+            await showFastDialog<void>(context,
               builder: (context) => const StudentManageDialog(),
             );
           },
@@ -69,8 +68,7 @@ class ListLibrarySettingsPage extends StatelessWidget {
               message: '修改原因库前请先进入班主任管理。',
             );
             if (!verified || !context.mounted) return;
-            await showDialog<void>(
-              context: context,
+            await showFastDialog<void>(context,
               builder: (context) => const ReasonManageDialog(),
             );
           },

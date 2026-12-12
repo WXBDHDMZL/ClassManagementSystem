@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -29,6 +29,7 @@ import './student_picker_dialog.dart';
 import './confirm_destructive.dart';
 import '../services/excel_export.dart';
 import '../utils/app_clock.dart';
+import 'fast_dialog.dart';
 
 /// 考勤对话框：默认全员到齐，只登记请假、缺勤等异常。
 /// 登记流程与"记录"一致：选学生（可多选）→ 选时间段（含"全天"）→ 选状态；
@@ -41,8 +42,7 @@ class AttendanceDialog extends StatefulWidget {
     // 身份功能开启时先要求身份（避免输完密码才发现没选身份）。
     if (!await ensureIdentityForAction(context, action: '登记考勤')) return;
     if (!context.mounted) return;
-    await showDialog(
-      context: context,
+    await showFastDialog(context,
       builder: (context) => const AttendanceDialog(),
     );
   }
@@ -219,8 +219,7 @@ class _AttendanceDialogState extends State<AttendanceDialog> {
     var selected = currentKey ?? AttendanceRecord.allDayKey;
     var expanded = false;
 
-    return showDialog<String>(
-      context: context,
+    return showFastDialog<String>(context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setState) {
           final theme = Theme.of(dialogContext);
@@ -326,8 +325,7 @@ class _AttendanceDialogState extends State<AttendanceDialog> {
     String? selected;
     final syncMap = provider.appData.settings.attendanceSyncMap;
     final criticismEnabled = provider.appData.settings.criticismEnabled;
-    return showDialog<String>(
-      context: context,
+    return showFastDialog<String>(context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setState) {
           final theme = Theme.of(dialogContext);

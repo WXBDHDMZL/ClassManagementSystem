@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -21,6 +21,7 @@ import '../providers/app_data_provider.dart';
 import '../services/import_service.dart';
 import './record_list.dart';
 import '../constants/app_theme.dart';
+import 'fast_dialog.dart';
 
 /// 导入记录确认对话框：先展示解析结果（可导入 / 跳过 / 重复 / 缺失学生），
 /// 由用户选择重复处理方式后执行导入。
@@ -40,8 +41,7 @@ class ImportRecordsDialog extends StatefulWidget {
     required String fileName,
     required ImportPreview preview,
   }) {
-    return showDialog<void>(
-      context: context,
+    return showFastDialog<void>(context,
       builder: (context) => ImportRecordsDialog(
         fileName: fileName,
         preview: preview,

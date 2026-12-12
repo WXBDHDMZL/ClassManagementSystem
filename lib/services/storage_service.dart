@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -12,6 +12,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'atomic_file.dart';
 import 'backup_crypto.dart';
@@ -301,6 +302,18 @@ class StorageService {
 
   static String _encodeData(String plainText) =>
       StorageCrypto.encodeV3(plainText, _requireDataKey());
+
+  /// 整库保存的编码/加密放到后台 isolate：LRX3 的密钥流每 32 字节做一次
+  /// HMAC-SHA256，813KB 数据在 UI 线程上要 200ms 以上，用户紧接着点下一个
+  /// 学生时会感觉弹窗卡住。数据先转成纯 Map/List 快照，再和密钥一起交给
+  /// 后台 isolate，UI 线程只负责写文件。
+  static Future<String> _encodeDataInBackground(AppData data) {
+    final snapshot = data.toJson();
+    final key = Uint8List.fromList(_requireDataKey());
+    return Isolate.run(
+      () => StorageCrypto.encodeV3(jsonEncode(snapshot), key),
+    );
+  }
 
   static String? _decodeData(String encodedText) =>
       StorageCrypto.decodeV3(encodedText, _requireDataKey());
@@ -1207,8 +1220,7 @@ class StorageService {
         appendErrorLog('storage_service', '损坏主文件未隔离，已阻止自动覆盖', null);
         return false;
       }
-      final json = jsonEncode(data.toJson());
-      final encrypted = _encodeData(json);
+      final encrypted = await _encodeDataInBackground(data);
       // 审计 P2-7：备份轮转的中间态标记 —— 快照写成 `.bak.next` 后，只有主文件
       // 写入成功才把它 rename 成 `.bak`；主文件写失败则丢弃快照，`.bak` 保持
       // 仍是上一份可用备份（旧实现先覆盖 `.bak` 再写主文件，主写失败就丢档）。

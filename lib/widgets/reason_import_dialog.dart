@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-11-21
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -24,14 +24,14 @@ import '../services/library_import_service.dart';
 import '../services/transfer_service.dart';
 import 'confirm_destructive.dart';
 import 'record_list.dart';
+import 'fast_dialog.dart';
 
 /// 原因库导入对话框：粘贴文本或选择表格文件，预览后补充或整体替换。
 class ReasonImportDialog extends StatefulWidget {
   const ReasonImportDialog({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showDialog<void>(
-      context: context,
+    return showFastDialog<void>(context,
       barrierDismissible: false,
       builder: (_) => const ReasonImportDialog(),
     );

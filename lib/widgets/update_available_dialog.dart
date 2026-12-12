@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-11-21
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -24,6 +24,7 @@ import '../services/update_launcher.dart';
 import '../services/update_check_service.dart';
 import '../utils/release_notes.dart';
 import 'app_notification.dart';
+import 'fast_dialog.dart';
 
 /// 更新弹窗的操作结果。
 enum UpdateAvailableAction { later, skip, install }
@@ -54,8 +55,7 @@ Future<UpdateAvailableAction?> showUpdateAvailableDialog(
   required GitHubReleaseInfo release,
   bool allowSkip = true,
 }) {
-  return showDialog<UpdateAvailableAction>(
-    context: context,
+  return showFastDialog<UpdateAvailableAction>(context,
     builder: (dialogContext) =>
         _UpdateAvailableDialog(release: release, allowSkip: allowSkip),
   );
@@ -117,8 +117,7 @@ Future<void> downloadAndInstallUpdate(
   var progressDialogOpen = true;
   // 审计 P2-23：下载期间允许取消，避免网络异常时进度框永久卡死只能杀进程。
   var cancelled = false;
-  final dialogFuture = showDialog<void>(
-    context: context,
+  final dialogFuture = showFastDialog<void>(context,
     barrierDismissible: false,
     builder: (dialogContext) {
       progressContext = dialogContext;

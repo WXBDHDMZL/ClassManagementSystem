@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-10-05 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -13,6 +13,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_theme.dart';
+import 'fast_dialog.dart';
 
 /// 破坏性操作确认弹窗（统一骨架：取消 + 红色确认按钮）。
 ///
@@ -34,8 +35,7 @@ Future<bool> confirmDestructive(
   String cancelLabel = '取消',
   bool confirmEnabled = true,
 }) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
+  final confirmed = await showFastDialog<bool>(context,
     builder: (dialogContext) => AlertDialog(
       title: Text(title),
       // 审计 P3：长文案（批量删除提示会拼接多名学生）在小窗口/低分辨率下
@@ -73,8 +73,7 @@ Future<({bool confirmed, bool option})?> confirmDestructiveWithOption(
   String cancelLabel = '取消',
 }) async {
   var option = false;
-  return showDialog<({bool confirmed, bool option})>(
-    context: context,
+  return showFastDialog<({bool confirmed, bool option})>(context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         title: Text(title),

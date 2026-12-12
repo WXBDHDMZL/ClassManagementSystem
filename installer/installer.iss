@@ -1,22 +1,22 @@
 ﻿[Setup]
 AppId={{A5B2C3D4-E5F6-7890-ABCD-EF1234567890}
 AppName=班级管理系统
-AppVersion=5.3.10
-AppVerName=班级管理系统 V5.3.10
+AppVersion=5.3.11
+AppVerName=班级管理系统 V5.3.11
 AppPublisher=WXBDHDMZL
 AppCopyright=© 2026 WXBDHDMZL｜AGPL-3.0-only
 ; 审计 P2-59：显式声明 64 位安装（{autopf} 解析为 Program Files 而不是 (x86)）
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-VersionInfoVersion=5.3.10.0
-VersionInfoProductVersion=5.3.10
+VersionInfoVersion=5.3.11.0
+VersionInfoProductVersion=5.3.11
 VersionInfoProductName=班级管理系统
 VersionInfoDescription=班级管理系统 安装程序
 DefaultDirName={autopf}\班级管理系统
 DefaultGroupName=班级管理系统
 AllowNoIcons=yes
 OutputDir=output
-OutputBaseFilename=班级管理系统_安装包_v5.3.10
+OutputBaseFilename=班级管理系统_安装包_v5.3.11
 Compression=lzma/ultra64
 SolidCompression=yes
 WizardStyle=modern

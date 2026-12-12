@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -12,6 +12,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import '../constants/app_theme.dart';
+import 'fast_dialog.dart';
 
 /// 学生选择对话框：全程序统一样式（搜索框 + 学生列表 + 取消/确认）。
 /// 追加记录用多选、统计明细用单选，操作方式与视觉保持一致。
@@ -42,8 +43,8 @@ class StudentPickerDialog extends StatefulWidget {
     List<String> initialSelection = const [],
     String Function(String name)? subtitleBuilder,
   }) {
-    return showDialog<List<String>>(
-      context: context,
+    return showFastDialog<List<String>>(
+      context,
       builder: (context) => StudentPickerDialog(
         title: title,
         students: students,

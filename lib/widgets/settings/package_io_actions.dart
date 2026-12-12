@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -26,8 +26,7 @@ Future<void> _exportPackage(
     '导出数据包会在磁盘上生成明文文件（含全部记录与姓名），请先进入班主任管理。',
   );
   if (!verified || !context.mounted) return;
-  final confirmed = await showDialog<bool>(
-    context: context,
+  final confirmed = await showFastDialog<bool>(context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('导出数据包'),
       content: Text(
@@ -134,8 +133,8 @@ Future<void> _importPackage(
   final PackageData package = data;
   if (!context.mounted) return;
 
-  final result = await showDialog<List<String>>(
-    context: context,
+  final result = await showFastDialog<List<String>>(
+    context,
     builder: (dialogContext) =>
         _PackageImportDialog(fileName: picked.first.name, data: package),
   );

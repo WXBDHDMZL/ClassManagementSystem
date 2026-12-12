@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-10-17
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -20,8 +20,7 @@ class IdentitySettingsPage extends StatelessWidget {
     AppDataProvider provider, {
     Identity? identity,
   }) async {
-    final changed = await showDialog<bool>(
-      context: context,
+    final changed = await showFastDialog<bool>(context,
       builder: (_) => _IdentityEditDialog(identity: identity),
     );
     if (changed == true && context.mounted) {

@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -24,6 +24,7 @@ import '../providers/app_data_provider.dart';
 import '../services/weather_service.dart';
 import '../utils/app_date.dart';
 import '../utils/app_clock.dart';
+import 'fast_dialog.dart';
 
 /// 顶部标题栏：标题与日期时间整体居中，设置入口固定于左上角。
 class HeaderBar extends StatefulWidget {
@@ -337,8 +338,7 @@ class _WeatherSummaryState extends State<_WeatherSummary> {
   }
 
   Future<void> _chooseCity() async {
-    await showDialog<void>(
-      context: context,
+    await showFastDialog<void>(context,
       builder: (_) => const WeatherCityDialog(),
     );
   }

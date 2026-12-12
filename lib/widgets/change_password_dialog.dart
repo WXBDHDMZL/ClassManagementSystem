@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-07-25 
  * 
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -18,6 +18,7 @@ import '../services/auth_service.dart';
 import '../services/security_service.dart';
 import './record_list.dart';
 import '../constants/app_theme.dart';
+import 'fast_dialog.dart';
 
 /// 修改密码对话框：验证当前密码后设置新密码（管理密码或管理密码）。
 class ChangePasswordDialog extends StatefulWidget {
@@ -34,8 +35,7 @@ class ChangePasswordDialog extends StatefulWidget {
     BuildContext context, {
     bool requireCurrent = true,
   }) async {
-    final result = await showDialog<bool>(
-      context: context,
+    final result = await showFastDialog<bool>(context,
       builder: (context) => ChangePasswordDialog(
         requireCurrent: requireCurrent,
       ),

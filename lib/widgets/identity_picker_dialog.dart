@@ -3,7 +3,7 @@
  * 作者 (Author): WXBDHDMZL
  * 版权 (Copyright): © 2026 WXBDHDMZL
  * 许可证 (License): AGPL-3.0-only
- * 版本 (Version): V5.3.10
+ * 版本 (Version): V5.3.11
  * 创建日期 (Created): 2026-10-17
  *
  * 本软件以 GNU Affero General Public License v3.0 only（AGPL-3.0-only）发布。
@@ -17,13 +17,13 @@ import '../constants/app_theme.dart';
 import '../models/identity.dart';
 import '../providers/app_data_provider.dart';
 import 'password_action_guard.dart';
+import 'fast_dialog.dart';
 
 /// 打开操作身份选择框；功能未启用时不做任何事。
 Future<void> showIdentityPicker(BuildContext context) async {
   final provider = Provider.of<AppDataProvider>(context, listen: false);
   if (!provider.identityFeatureEnabled) return;
-  await showDialog<void>(
-    context: context,
+  await showFastDialog<void>(context,
     builder: (_) => const IdentityPickerDialog(),
   );
 }
