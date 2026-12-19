@@ -82,10 +82,10 @@ def check_repo(root: Path = ROOT) -> list[str]:
                     _fail(errors, f"{note.name} 仍引用未公开路径 {dead}")
 
         testing = _read("docs/TESTING.md")
-        if "152 个测试文件" not in testing:
-            _fail(errors, "docs/TESTING.md 未写 152 个测试文件")
-        if "150 个测试文件" in testing:
-            _fail(errors, "docs/TESTING.md 仍保留过期的 150 个测试文件")
+        if "156 个测试文件" not in testing:
+            _fail(errors, "docs/TESTING.md 未写 156 个测试文件")
+        if "152 个测试文件" in testing:
+            _fail(errors, "docs/TESTING.md 仍保留过期的 152 个测试文件")
         if "（46 个用例）" not in testing:
             _fail(errors, "docs/TESTING.md 未写 Python 46 个用例")
         if "（39 个用例）" in testing:

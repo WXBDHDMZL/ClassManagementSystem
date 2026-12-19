@@ -31,7 +31,7 @@ class DocsConsistencyTest(unittest.TestCase):
                 "README.md",
                 "**V5.3.9**\n内部审计文档不随公开仓库发布\n",
             )
-            _write(root, "docs/TESTING.md", "152 个测试文件\n（44 个用例）\n总 77.22%（1/2）\n核心 87.44%（1/2）\n")
+            _write(root, "docs/TESTING.md", "156 个测试文件\n（44 个用例）\n总 77.22%（1/2）\n核心 87.44%（1/2）\n")
             _write(root, "docs/AI_HANDOFF.md", "总 77.22%（1/2）\n核心 87.44%（1/2）\n")
             _write(root, "docs/DECISIONS.md", "| D-128 | x |\n| D-130 | x |\n## D-134\n## D-135\n")
             _write(root, "AI_RULES.md", "| `DISTRIBUTION_MODE` | **on** |\nLRX3\n")
