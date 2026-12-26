@@ -399,15 +399,27 @@ mixin _ImportRestoreDomain on _ProviderBase {
   }) {
     var overwritten = 0;
     var imported = 0;
-    _batch(() {
-      overwritten = deleteRecords(duplicates, keepAttendance: keepAttendance);
-      imported = importRecords(
-        records.toList(),
-        syncAttendance: syncAttendance,
-        overwriteAttendance: true,
-        onAttendanceSynced: onAttendanceSynced,
-      );
-    });
+    // P0-2：batch 中途抛异常（例如 records 迭代/toList 出错、_buildRecord 出错）
+    // 时，上面的 deleteRecords 已经删掉旧记录，半成品状态不能留在内存里等
+    // 下一次 _save() 落盘。先把整体数据快照下来，失败原样回滚再抛出。
+    final snapshot = AppData.fromJson(_appData.toJson());
+    final previousUndo = _lastRecordUndo;
+    try {
+      _batch(() {
+        overwritten = deleteRecords(duplicates, keepAttendance: keepAttendance);
+        imported = importRecords(
+          records.toList(),
+          syncAttendance: syncAttendance,
+          overwriteAttendance: true,
+          onAttendanceSynced: onAttendanceSynced,
+        );
+      });
+    } on Object catch (_) {
+      _appData = snapshot;
+      _lastRecordUndo = previousUndo;
+      notifyListeners();
+      rethrow;
+    }
     return (overwritten: overwritten, imported: imported);
   }
 

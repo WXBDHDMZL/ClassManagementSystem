@@ -909,13 +909,17 @@ abstract class _ProviderBase extends ChangeNotifier {
   /// 在批量变更中执行 [action]，结束后只落盘一次（可嵌套）。
   void _batch(void Function() action) {
     _suspendSaveDepth++;
+    var completed = false;
     try {
       action();
+      completed = true;
     } finally {
       _suspendSaveDepth--;
       if (_suspendSaveDepth == 0 && _savePending) {
         _savePending = false;
-        _save();
+        // P0-2：动作中途抛异常时不得把半成品刷盘。原实现 finally 无条件 _save()
+        // 会让「旧记录已删、新记录未写」的中间态落盘，永久丢数据。
+        if (completed) _save();
       }
     }
   }
