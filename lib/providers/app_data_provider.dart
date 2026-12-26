@@ -726,6 +726,12 @@ abstract class _ProviderBase extends ChangeNotifier {
             '失败次数和锁定时间已失效，请重新设置管理密码。';
         _startupNoticeIsError = false;
       }
+      if (AuthService.stateFileLost && _startupNotice == null) {
+        _startupNotice =
+            '检测到管理密码锁定记录文件缺失，已按最高锁定处理。'
+            '请等待锁定结束后再试。';
+        _startupNoticeIsError = true;
+      }
     } catch (e, s) {
       // 审计 K-D-04：数据已经读入后的“启动后置检查”异常（例如隔离标记探测）
       // 不能把用户数据清空、也不能暂停保存；只有真正读不到数据时才清空。

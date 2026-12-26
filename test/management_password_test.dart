@@ -84,11 +84,9 @@ void main() {
       isFalse,
     );
 
-    // 完整重置 = 清内存 + 清落盘状态。
-    // `resetForTest()` 只清内存（batch6 用它模拟“重启后仍锁定”），锁定状态
-    // 现在会真正落盘，因此这里必须同时删掉状态文件，否则读回来的仍是锁定期。
-    final guardFile = await LocalStoragePaths.authGuardFile();
-    if (await guardFile.exists()) await guardFile.delete();
+    // 完整重置 = 清内存 + 清落盘状态（走 clearAllLocks）。
+    // 不能靠删 guard 文件：删除已建立的锁定状态现在会被按最高锁定处理。
+    await AuthService.clearAllLocks();
     AuthService.resetForTest();
     expect(
       (await AuthService.verify(

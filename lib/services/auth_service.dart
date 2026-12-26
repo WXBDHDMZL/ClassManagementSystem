@@ -71,6 +71,10 @@ class AuthService {
   /// 不会静默删除或按“无记录”掩盖。
   static bool legacyStateUnsupported = false;
 
+  /// 已建立过的密码锁定状态文件消失（疑似被删）时为 true。
+  /// 不再静默按空状态清零，而是按最高锁定处理并写错误日志。
+  static bool stateFileLost = false;
+
   /// 测试专用：覆盖状态文件所在目录（避免写真实文档目录）。
   @visibleForTesting
   static Directory? debugStorageDirectory;
@@ -94,22 +98,86 @@ class AuthService {
   static Future<void>? _stateLoading;
 
   /// 启动时主动加载锁定状态，确保旧版锁定文件检测能提示给用户。
-  static Future<void> ensureLoaded() => _loadStateIfNeeded();
+  static Future<void> ensureLoaded() => _loadStateIfNeeded(fromStartup: true);
 
-  static Future<void> _loadStateIfNeeded() {
+  static Future<void> _loadStateIfNeeded({bool fromStartup = false}) {
     if (_stateLoaded) return Future<void>.value();
     // 并发调用共用同一个加载 Future，避免第一个请求尚未读完时
     // 其他请求误以为“已加载”而按空状态校验。
-    return _stateLoading ??= _readState().whenComplete(() {
-      _stateLoaded = true;
-      _stateLoading = null;
-    });
+    return _stateLoading ??= _readState(fromStartup: fromStartup)
+        .whenComplete(() {
+          _stateLoaded = true;
+          _stateLoading = null;
+        });
   }
 
-  static Future<void> _readState() async {
+  static File _stateInitializedMarker(File stateFile) =>
+      File('${stateFile.path}.initialized');
+
+  static Future<void> _markStateInitialized(File stateFile) async {
+    try {
+      final marker = _stateInitializedMarker(stateFile);
+      if (!await marker.exists()) {
+        await marker.writeAsString('1', flush: true);
+      }
+    } on Object catch (e) {
+      debugPrint('记录密码锁定状态初始化标记失败：$e');
+    }
+  }
+
+  /// 不能只凭 guard 文件不存在就认定“首次运行”。同目录的初始化标记或主数据
+  /// 文件还在，说明之前已经建立过状态，此时缺文件应按异常处理。主数据存在
+  /// 只能在 App 启动的 ensureLoaded 中当旁证（测试用 loadForTest 不会初始化
+  /// 状态，首次 verify 不能误判）。查询异常也按“有历史”处理（fail-closed）。
+  static Future<bool> _hasStateHistory(
+    File stateFile, {
+    bool fromStartup = false,
+  }) async {
+    try {
+      if (await _stateInitializedMarker(stateFile).exists()) return true;
+      if (!fromStartup) return false;
+      final dataFile = File(
+        '${stateFile.parent.path}${Platform.pathSeparator}'
+        '${LocalStoragePaths.dataFileName}',
+      );
+      return await dataFile.exists();
+    } on Object {
+      return true;
+    }
+  }
+
+  static Future<void> _handleMissingStateFile(File stateFile) async {
+    stateFileLost = true;
+    final until = AppClock.now().add(maxLock);
+    for (final credential in AuthCredential.values) {
+      _failures[credential] = maxFailuresBeforeLock - 1;
+      _lockCount[credential] =
+          maxLock.inSeconds ~/ firstLock.inSeconds; // 15：下一轮仍封顶 15 分钟。
+      _lockedUntil[credential] = until;
+    }
+    appendErrorLog(
+      'auth_service',
+      '密码锁定状态文件缺失，已按最高锁定处理：${stateFile.path}',
+      null,
+      context: '密码锁定状态记录缺失，按最高锁定 15 分钟处理，未清零失败次数',
+    );
+    await _persistState();
+  }
+
+  static Future<void> _readState({bool fromStartup = false}) async {
     try {
       final file = await _stateFile();
-      if (file == null || !await file.exists()) return;
+      if (file == null) return;
+      if (!await file.exists()) {
+        if (await _hasStateHistory(file, fromStartup: fromStartup)) {
+          await _handleMissingStateFile(file);
+        } else {
+          // 真首次运行：立刻把 0 失败状态落盘，作为“防护已建立”的凭据；
+          // 否则之后删掉 guard 文件仍会被当成首次运行而静默清零。
+          await _persistState();
+        }
+        return;
+      }
       final stored = await file.readAsString();
       // 5.0 只接受 LRX3 密文；旧 LRX2 锁定状态不再兼容，也不静默清空：
       // 原文件改名保留，置提示标记，让用户知道失败次数/锁定时间已失效。
@@ -146,6 +214,7 @@ class AuthService {
           }
         }
       }
+      await _markStateInitialized(file);
     } on Object catch (e, s) {
       // B1-N-D-10：状态文件损坏/不可读时不再静默退回空状态（否则删除
       // guard 文件即可清零失败次数/锁定）。把原文件改名留档，并写错误日志；
@@ -193,6 +262,7 @@ class AuthService {
         file.path,
         StorageService.encodeLocalText(plain),
       );
+      await _markStateInitialized(file);
     } on Object catch (e, s) {
       if (!_persistFailedLogged) {
         _persistFailedLogged = true;
@@ -386,5 +456,6 @@ class AuthService {
     _stateLoading = null;
     _persistFailedLogged = false;
     legacyStateUnsupported = false;
+    stateFileLost = false;
   }
 }
