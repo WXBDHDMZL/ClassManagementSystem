@@ -39,8 +39,16 @@ def check_repo(root: Path = ROOT) -> list[str]:
     global ROOT
     old_root = ROOT
     ROOT = root
-    if not (root / "docs/TESTING.md").exists():
-        return []
+    required_docs = (
+        "docs/TESTING.md",
+        "docs/AI_HANDOFF.md",
+        "docs/DECISIONS.md",
+        "AI_RULES.md",
+    )
+    missing_docs = [rel for rel in required_docs if not (root / rel).exists()]
+    if missing_docs:
+        # 缺文档不能静默当通过：公开仓库的全新克隆必须带齐这些文件，否则整道门禁空转。
+        return ["文档一致性检查无法执行：缺少 " + "、".join(missing_docs)]
     errors: list[str] = []
     try:
         pubspec = _read("pubspec.yaml")

@@ -13,9 +13,14 @@ def _write(root: Path, rel: str, text: str) -> None:
 
 class DocsConsistencyTest(unittest.TestCase):
     def test_current_repo_passes(self) -> None:
-        if not (docs_consistency.ROOT / "docs/TESTING.md").exists():
-            self.skipTest("内部文档未随公开仓库发布")
+        self.assertTrue((docs_consistency.ROOT / "docs/TESTING.md").exists())
         self.assertEqual([], docs_consistency.check_repo(docs_consistency.ROOT))
+
+    def test_missing_internal_docs_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = docs_consistency.check_repo(Path(tmp))
+            self.assertTrue(any("docs/TESTING.md" in item for item in errors), errors)
+            self.assertNotEqual([], errors)
 
     def test_dead_link_in_update_notes_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
