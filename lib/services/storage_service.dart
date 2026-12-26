@@ -207,7 +207,9 @@ class StorageService {
     final keyFile = File('$dataPath.key');
     final mainFile = File(dataPath);
     final backupFile = File('$dataPath.bak');
-    final dataExists = await mainFile.exists() || await backupFile.exists();
+    // 审计 P0-3：不能只看主文件与 .bak。只剩 .bak.next 或 *.corrupt_* 时
+    // 同样有数据，必须按「已有数据」处理（createIfMissing: false，缺钥即拒）。
+    final dataExists = await _hasAnyDataCopy(dataPath);
     if (!dataExists) {
       final legacyMain = await LocalStoragePaths.legacyDataFile();
       final legacyBackup = await LocalStoragePaths.legacyBackupFile();
@@ -264,6 +266,35 @@ class StorageService {
     } on Object catch (_) {
       return false;
     }
+  }
+
+  /// 是否还存在任何一份数据副本。
+  ///
+  /// 审计 P0-3：除主文件与 `.bak` 外，轮转中间态 `.bak.next` 与隔离保留的
+  /// `*.corrupt_*`（含 `.acknowledged`）也是数据副本。只看前两者会在
+  /// 「只剩这些副本且密钥缺失」时误判为首次启动并新建数据密钥，令幸存
+  /// 副本永久不可解。扫描失败按「有数据」处理，宁可不启动也不误建新钥。
+  static Future<bool> _hasAnyDataCopy(String dataPath) async {
+    if (await File(dataPath).exists()) return true;
+    if (await File('$dataPath.bak').exists()) return true;
+    if (await File('$dataPath.bak.next').exists()) return true;
+    final name = dataPath.split(RegExp(r'[/\\]')).last;
+    try {
+      final dir = File(dataPath).parent;
+      if (!await dir.exists()) return false;
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final base = entity.path.split(RegExp(r'[/\\]')).last;
+        if (base.startsWith('$name.corrupt_') ||
+            base.startsWith('$name.bak.corrupt_')) {
+          return true;
+        }
+      }
+    } on Object catch (e, s) {
+      appendErrorLog('storage_service', e, s, context: '扫描数据副本失败');
+      return true;
+    }
+    return false;
   }
 
   static Uint8List _requireDataKey() {
