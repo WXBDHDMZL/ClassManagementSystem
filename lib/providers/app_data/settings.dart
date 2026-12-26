@@ -66,7 +66,9 @@ mixin _SettingsDomain on _ProviderBase {
     final previous = _appData.settings;
     _appData.settings = _appData.settings.copyWith(passwordHash: hash);
     _log('密码设置', hash.isEmpty ? '清除管理密码' : '设置/修改管理密码');
-    final saved = await saveNow();
+    // P0-1：上一笔写盘可能仍在途，saveNow() 的快路径会把旧任务当成本次
+    // 落盘（不会补写）。这里只改内存没走 _save()，必须先 _save() 入队新状态。
+    final saved = _save() && await saveNow();
     if (_shouldRollbackSecurityWrite(saved)) {
       // 审计 P2-22：写盘失败必须回滚内存，否则界面显示"已改密码"、
       // 磁盘仍是旧哈希，重启后密码"复活"，两侧状态不一致。
@@ -108,7 +110,7 @@ mixin _SettingsDomain on _ProviderBase {
       recoveryCodeCreatedAt: _getTodayString(),
     );
     _log('密码设置', '已生成/更新恢复码');
-    final saved = await saveNow();
+    final saved = _save() && await saveNow();
     if (_shouldRollbackSecurityWrite(saved)) {
       _appData.settings = previous;
       _log('密码设置', '恢复码写入失败，已回滚本次修改');
@@ -136,7 +138,7 @@ mixin _SettingsDomain on _ProviderBase {
       recoveryCodeCreatedAt: '',
     );
     _log('密码设置', '已关闭恢复码');
-    final saved = await saveNow();
+    final saved = _save() && await saveNow();
     if (_shouldRollbackSecurityWrite(saved)) {
       _appData.settings = previous;
       _log('密码设置', '关闭恢复码写入失败，已回滚本次修改');
@@ -187,7 +189,7 @@ mixin _SettingsDomain on _ProviderBase {
       recoveryCodeCreatedAt: '',
     );
     await AuthService.clearAllLocks();
-    final saved = await saveNow();
+    final saved = _save() && await saveNow();
     if (!saved) {
       // 落盘失败时回滚内存，避免“界面显示已重置但重启后又是旧密码”。
       _appData.settings = previousSettings;

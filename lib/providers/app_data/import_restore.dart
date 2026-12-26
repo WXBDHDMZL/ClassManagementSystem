@@ -730,13 +730,15 @@ mixin _ImportRestoreDomain on _ProviderBase {
     // 数据，重启就"变回"被还原的数据，与界面提示矛盾。现在只写一次：
     // - 未 initialize 的测试替身（_isLoading）没有可写盘状态，只走 _save()
     //   把界面通知发出去；
-    // - 生产路径只走 saveNow()（内部会先 _save() 通知界面，再等落盘）。
+    // - 生产路径必须先 `_save()` 把本轮的新 `_appData` 入队，再 await saveNow()：
+    //   P0-1，上一笔写盘仍在途时 saveNow() 的快路径只看旧序号、不会补写，
+    //   只改内存就换掉的 `_appData` 会“假成功”。
     final bool saved;
     if (isLoading) {
       _save();
       saved = true;
     } else {
-      saved = await saveNow();
+      saved = _save() && await saveNow();
     }
     if (!saved) {
       _appData = previousAppData;
@@ -765,7 +767,9 @@ mixin _ImportRestoreDomain on _ProviderBase {
     _lastSaveFailed = false;
     _log('恢复出厂', '全部记录、考勤与自定义内容已清空');
     // 未初始化的测试 provider 没有可写的真实文件；生产路径必须等待落盘。
-    final saved = _isLoading ? true : await saveNow();
+    // P0-1：这里已经把 `_appData` 换成新空库，必须先 `_save()` 入队新状态；
+    // 否则上一笔在途写盘未完时 saveNow() 只 await 旧任务并报成功。
+    final saved = _isLoading ? true : _save() && await saveNow();
     if (!saved) {
       // 保存失败时磁盘仍是旧数据；回滚内存与时段表，避免“看似已清空、
       // 重启后又回来”，也避免下一次成功保存把旧数据覆盖成空库。

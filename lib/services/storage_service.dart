@@ -155,6 +155,18 @@ class StorageService {
   @visibleForTesting
   static int debugSaveCount = 0;
 
+  /// 测试专用：非 null 时 `_saveDataNow` 在整库快照取完后先 await 它。
+  ///
+  /// 用来稳定复现「上一笔写盘仍在途时又调 saveNow」的时序（P0-1）：
+  /// 快照已经停在旧数据上，此时再改内存/换 `_appData`，如果没有把新状态
+  /// `_save()` 入队，落盘的仍是旧快照。
+  @visibleForTesting
+  static Future<void>? debugSaveGate;
+
+  /// 测试专用：`debugSaveGate` 被等待的次数（用于确认在途写盘已卡住）。
+  @visibleForTesting
+  static int debugSaveGateHitCount = 0;
+
   /// 测试专用：清空已初始化的密钥，便于模拟换机/换用户后重新初始化。
   @visibleForTesting
   static void debugResetKey() {
@@ -1238,6 +1250,11 @@ class StorageService {
       // 预挂兜底：若下面的校验/快照步骤提前抛错而没人 await 这个 Future，
       // 后台编码的异常会变成"未处理异步错误"（测试里直接判失败）。
       unawaited(encodeFuture.catchError((Object _) => ''));
+      // 测试专用：在快照已取之后卡住本次写盘（P0-1 在途写盘复现）。
+      if (!kReleaseMode && debugSaveGate != null) {
+        debugSaveGateHitCount++;
+        await debugSaveGate;
+      }
       // 审计 P2-7：备份轮转的中间态标记 —— 快照写成 `.bak.next` 后，只有主文件
       // 写入成功才把它 rename 成 `.bak`；主文件写失败则丢弃快照，`.bak` 保持
       // 仍是上一份可用备份（旧实现先覆盖 `.bak` 再写主文件，主写失败就丢档）。
