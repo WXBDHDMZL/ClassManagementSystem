@@ -135,6 +135,8 @@ class AuthService {
   }) async {
     try {
       if (await _stateInitializedMarker(stateFile).exists()) return true;
+      // 旧 LRX2 状态在上一次启动已改名备份并提示用户重置，不是“丢状态”。
+      if (await File('${stateFile.path}.lrx2_legacy').exists()) return false;
       if (!fromStartup) return false;
       final dataFile = File(
         '${stateFile.parent.path}${Platform.pathSeparator}'

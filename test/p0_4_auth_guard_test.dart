@@ -1,5 +1,6 @@
 // P0-4：guard 文件缺失不能静默清零失败计数与锁定。
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -80,5 +81,23 @@ void main() {
     final remaining = AuthService.lockRemaining(AuthCredential.operation);
     expect(remaining, isNotNull);
     expect(remaining!.inSeconds, lessThanOrEqualTo(900));
+  });
+
+  test('旧 LRX2 状态改名后重启不误判丢状态而最高锁定', () async {
+    await File('${tempDir.path}/class_management_data.enc')
+        .writeAsString('existing');
+    await File(statePath()).writeAsString(
+      base64Encode(<int>[0x4C, 0x52, 0x58, 0x32, ...List<int>.filled(64, 0)]),
+    );
+
+    await AuthService.ensureLoaded();
+    expect(AuthService.legacyStateUnsupported, isTrue);
+    expect(await File('${statePath()}.lrx2_legacy').exists(), isTrue);
+
+    AuthService.resetForTest();
+    await AuthService.ensureLoaded();
+
+    expect(AuthService.stateFileLost, isFalse);
+    expect(AuthService.lockRemaining(AuthCredential.operation), isNull);
   });
 }
