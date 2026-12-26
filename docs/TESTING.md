@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `fast` | 门禁 + `flutter analyze` + 改动直接影响的纯单元/烟测；Widget 流程测试留给 commit | 56s（改 `history_dialog.dart`）、50s（文档/工具回退）、9s（仅改 tools） |
 | `commit` | 门禁 + analyze + 核心域 26 个 suite + **全部**受影响 suite（不再按数量截断） | 71s / 207 用例（小改动）；252s / 929 用例（大面积改动） |
-| `full` | 门禁 + analyze + 全部 156 个测试文件 / 1109 用例 | 954.8s（含覆盖率，4 核） |
+| `full` | 门禁 + analyze + 全部 157 个测试文件 / 1122 用例 | 1252.3s（含覆盖率，4 核） |
 | `release` | full + `release_check.py` 真实安装/覆盖升级/冒烟/卸载 | 需合成数据副本与签名私钥 |
 
 ## 常用命令
@@ -32,17 +32,17 @@ python tools/check.py --lane release --data-source build/audit_review/v3data/cla
 - 核心文件（storage/security/auth/provider/import/transfer/update）变化时，`select_affected` 返回全量标记；fast 会收敛，commit/full 由调用方决定。
 - 非 Dart 改动（tools/docs/CI）不触发 Dart 全量；`pubspec`、`windows/`、`installer/` 变化保守回退。
 
-Python 单测：`python -m unittest discover -s tools -p 'test_*.py' -v`（46 个用例）。
+Python 单测：`python -m unittest discover -s tools -p 'test_*.py' -v`（47 个用例）。
 
 ## 覆盖率
 
 `--coverage` 生成 `coverage/lcov.info`，`tools/coverage_check.py` 输出总行覆盖与 9 个核心文件覆盖。
 
-当前基线（2026-12-19 V5.3.12 全量门禁，1109 用例）：
+当前基线（2026-12-26 V5.3.13 全量门禁，1122 用例）：
 
-- 总行覆盖率 77.16%（12109/15693）
-- 核心模块 87.39%（2591/2965）
-- 最低核心文件：`github_update_service.dart` 66.55%、`storage_service.dart` 84.69%（下载分支仍靠假 `HttpClient` 单测与冒烟）
+- 总行覆盖率 77.15%（12146/15744）
+- 核心模块 87.57%（2641/3016）
+- 最低核心文件：`github_update_service.dart` 66.55%、`storage_service.dart` 84.79%（下载分支仍靠假 `HttpClient` 单测与冒烟）
 
 ### 门禁规则（审计 A-27）
 

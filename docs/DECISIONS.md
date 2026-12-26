@@ -215,3 +215,14 @@
 - 改动（commit 1e8525e）：`_discardPendingBackup(bakJustPromoted)` 在“本轮刚把 `.bak.next` 提升成 `.bak`”时内容必然可解，跳过两次整库解密+解析；整库编码提前到“旧主文件校验 + 快照”之前与主线程重叠；`.bak.next → .bak` 优先 `AtomicFile.moveAtomic` 换名（同卷近似 O(1)），失败退回原子复制，语义不变。`moveAtomic` 重试耗尽保留源文件，新增两个用例。
 - 验证：`python tools/check.py --lane full --coverage` 1109 用例全过（954.8s），总覆盖率 77.16%（12109/15693）、核心 87.39%（2591/2965）；`flutter analyze` 无问题。
 - 同步：`docs/DATA_MODEL.md` 新建；`docs/TESTING.md`、`tools/docs_consistency.py` 测试文件数 152→156，用例 1103→1109。
+
+## D-141 — V5.3.13 五条 P0 修复（2026-12-26）
+
+- 来源：2026-12-26《复查.md》Top 5。P0-1 `saveNow` 在途写盘后补写（7dc20cd）；P0-2 `_batch` 异常回滚、`replaceDuplicateRecords` 快照恢复（4106b5d）；P0-3 `dataExists` 识别 `.bak.next` 与 `*.corrupt_*`（416b740）；P0-4 auth guard 缺失按最高锁定并加初始化标记、旧 LRX2 不误判（d59ae1a、56b3b06）；P0-5 文档一致性门禁缺文档判失败并补齐输入文档（35749c0）。
+- 验证：全量 1122 用例通过；`flutter analyze` 无问题；版本/规则/界面文案/文档一致性四门禁通过。
+- 同步：`docs/TESTING.md`、`tools/docs_consistency.py` 测试文件数 156→157、用例 1109→1122。
+
+## D-142 — 《复查.md》全量问题登记（2026-12-26）
+
+- 用户要求读《复查.md》全部 238 条并记下之前未知问题（P0 48 / P1 103 / P2 66 / P3 21）。
+- 新增 `docs/REVIEW_2026-12-26.md` 逐条登记：已修 #1/#4/#5/#9/#16，未修 233 条仅备查、不修（本轮不发散）。`docs/BACKLOG.md` 第 6 节指向该清单。
